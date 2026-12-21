@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { PAY_RATES, SHIFT_HOURS } from "@/config/pay-rates";
 import { formatDateKey, formatMoney, formatShiftDate, getDeviceDateKey, parseLocalDate } from "@/lib/dashboard-data";
 import DatePickerField from "@/components/ui/DatePickerField";
+import { calculateShiftPay } from "@/lib/pace-calculations.mjs";
 
 function getYesterdayKey() {
   const yesterday = new Date();
@@ -14,6 +15,7 @@ function getYesterdayKey() {
 
 export default function ShiftDialog({ shift = null, onClose, onSave }) {
   const dialog = useRef(null);
+  const submitting = useRef(false);
   const [date, setDate] = useState(() => shift?.date ?? getDeviceDateKey());
   const [shiftType, setShiftType] = useState(() => shift?.shiftType ?? "day");
   const [overtimeHours, setOvertimeHours] = useState(() => String(shift?.overtimeHours ?? 0));
@@ -39,20 +41,22 @@ export default function ShiftDialog({ shift = null, onClose, onSave }) {
   const parsedOvertime = Number(overtimeHours);
   const validOvertime = Number.isFinite(parsedOvertime) && parsedOvertime >= 0;
   const effectiveOvertime = shiftType === "day" && validOvertime ? parsedOvertime : 0;
-  const pay = appliedRate + effectiveOvertime * (appliedOvertimeRate ?? 0);
+  const pay = calculateShiftPay(shiftType, effectiveOvertime, { ...PAY_RATES, day: appliedRate, night: appliedRate, dayOvertime: appliedOvertimeRate ?? 0 });
 
   function submit(event) {
     event.preventDefault();
+    if (submitting.current) return;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parseLocalDate(date).getTime()) || formatDateKey(parseLocalDate(date)) !== date) {
       setError("Choose a valid work date.");
       return;
     }
-    if (!validOvertime) {
-      setError("Overtime hours must be zero or more.");
+    if (!validOvertime || parsedOvertime > 24) {
+      setError("Overtime hours must be between 0 and 24.");
       return;
     }
+    submitting.current = true;
     const saved = onSave({
-      id: shift?.id ?? globalThis.crypto?.randomUUID?.() ?? `shift-${Date.now()}`,
+      id: shift?.id ?? globalThis.crypto?.randomUUID?.(),
       date,
       shiftType,
       hours: SHIFT_HOURS,
@@ -62,7 +66,10 @@ export default function ShiftDialog({ shift = null, onClose, onSave }) {
       amount: pay,
       paid: shift?.paid ?? false,
     });
-    if (!saved) setError("Shift not saved. Browser storage is unavailable or the saved data could not be read. Your existing data was left untouched.");
+    if (!saved) {
+      submitting.current = false;
+      setError("Shift not saved. Browser storage is unavailable or the saved data could not be read. Your existing data was left untouched.");
+    }
   }
 
   return (
@@ -104,7 +111,7 @@ export default function ShiftDialog({ shift = null, onClose, onSave }) {
           </fieldset>
 
           <label className="grid gap-1.5 text-sm font-bold" htmlFor="shift-overtime">Overtime hours
-            <input id="shift-overtime" type="number" inputMode="decimal" min="0" step="any" value={shiftType === "day" ? overtimeHours : "0"} disabled={shiftType === "night"} onChange={(event) => { setOvertimeHours(event.target.value); setError(""); }} aria-describedby="shift-ot-help" className="min-h-11 rounded-control border border-line bg-surface px-3 font-normal disabled:cursor-not-allowed disabled:bg-workspace disabled:text-muted" />
+            <input id="shift-overtime" type="number" inputMode="decimal" min="0" max="24" step="any" value={shiftType === "day" ? overtimeHours : "0"} disabled={shiftType === "night"} onChange={(event) => { setOvertimeHours(event.target.value); setError(""); }} aria-describedby="shift-ot-help" className="min-h-11 rounded-control border border-line bg-surface px-3 font-normal disabled:cursor-not-allowed disabled:bg-workspace disabled:text-muted" />
             <span id="shift-ot-help" className="text-xs font-normal leading-5 text-muted">{shiftType === "day" ? `Day OT: ${formatMoney(PAY_RATES.dayOvertime)} per hour.` : "Night OT is disabled because its rate has not been confirmed."}</span>
           </label>
 
@@ -115,7 +122,7 @@ export default function ShiftDialog({ shift = null, onClose, onSave }) {
           {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
           <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
             <button type="button" onClick={onClose} className="min-h-11 rounded-full border border-line px-5 text-sm font-bold hover:bg-tint">Cancel</button>
-            <button type="submit" className="min-h-11 rounded-full bg-accent px-5 text-sm font-bold text-white hover:bg-purple-deep">{isEditing ? "Save changes" : "Save shift"}</button>
+            <button type="submit" disabled={!validOvertime || parsedOvertime > 24} className="min-h-11 rounded-full bg-accent px-5 text-sm font-bold text-white hover:bg-purple-deep disabled:cursor-not-allowed disabled:opacity-50">{isEditing ? "Save changes" : "Save shift"}</button>
           </div>
         </form>
       </div>

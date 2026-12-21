@@ -295,7 +295,7 @@ function ProgressNote() {
 }
 
 function DashboardContent() {
-  const { shifts, nextPayday, addShift, storageStatus, savingsGoals } = usePaceData();
+  const { shifts, nextPayday, addShift, storageStatus, savingsGoals, playSound, celebrate } = usePaceData();
   const [today, setToday] = useState(null);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   useEffect(() => {
@@ -308,9 +308,9 @@ function DashboardContent() {
   const payoutDate = getNextPayday(nextPayday, today);
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      {storageStatus === "corrupt" && <p role="alert" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Pace could not read the saved browser data. It has been left untouched to protect your records. New changes cannot be saved until the stored data is repaired.</p>}
-      {storageStatus === "unavailable" && <p role="status" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Browser storage is unavailable. Changes cannot be saved and may not remain after this page closes.</p>}
+    <div className="pace-stagger space-y-5 sm:space-y-6">
+      {storageStatus === "corrupt" && <p role="alert" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Stored Pace data is malformed or from a newer version. It was left untouched, and new changes cannot be saved until the data is readable by this version.</p>}
+      {storageStatus === "unavailable" && <p role="status" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Browser storage is unavailable or blocked. Changes cannot be saved here.</p>}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
         <EarningsChart today={today} total={dashboard.monthlyEarnings} chart={dashboard.chart} />
         <PayoutCard amount={dashboard.pendingSalary} date={payoutDate} hasPayday={Boolean(nextPayday)} />
@@ -321,7 +321,7 @@ function DashboardContent() {
         <RecentShifts shifts={dashboard.recentShifts} onAdd={() => setAddDialogOpen(true)} disabled={storageStatus === "loading"} />
         <ProgressNote />
       </div>
-      {addDialogOpen && <ShiftDialog onClose={() => setAddDialogOpen(false)} onSave={(shift) => { const saved = addShift(shift); if (saved) setAddDialogOpen(false); return saved; }} />}
+      {addDialogOpen && <ShiftDialog onClose={() => setAddDialogOpen(false)} onSave={(shift) => { const first = shifts.length === 0; const saved = addShift(shift); if (saved) { playSound("shift"); if (first) celebrate("shift"); setAddDialogOpen(false); } return saved; }} />}
     </div>
   );
 }

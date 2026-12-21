@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Pencil, Plus, Trash2, Wallet } from "lucide-react";
 import { usePaceData } from "@/components/data/PaceDataProvider";
 import { formatMoney, formatShiftDate } from "@/lib/dashboard-data";
+import { roundMoney } from "@/lib/pace-calculations.mjs";
 import Card from "@/components/ui/Card";
 import MoneyTransactionDialog from "@/components/finance/MoneyTransactionDialog";
 import EmptyStatePanel from "@/components/ui/EmptyStatePanel";
@@ -13,7 +14,7 @@ const entryLabels = [{ value: "in", label: "Money in" }, { value: "out", label: 
 const signedAmount = (entry) => entry.type === "in" ? entry.amount : -entry.amount;
 
 export default function PondoLedger() {
-  const { pondoTransactions, pondoBalance, upsertPondoTransaction, deletePondoTransaction, storageStatus } = usePaceData();
+  const { pondoTransactions, pondoBalance, upsertPondoTransaction, deletePondoTransaction, storageStatus, playSound } = usePaceData();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [message, setMessage] = useState("");
@@ -27,7 +28,7 @@ export default function PondoLedger() {
     const ordered = [...pondoTransactions]
       .sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt ?? 0) - (b.createdAt ?? 0))
     const result = ordered.reduce((state, item) => {
-      const runningBalance = state.balance + signedAmount(item);
+      const runningBalance = roundMoney(state.balance + signedAmount(item));
       return { balance: runningBalance, entries: [...state.entries, { ...item, runningBalance }] };
     }, { balance: 0, entries: [] });
     return result.entries.reverse();
@@ -36,6 +37,7 @@ export default function PondoLedger() {
   function saveEntry(entry) {
     const accepted = upsertPondoTransaction(entry);
     if (accepted) {
+      playSound("transaction");
       setDialogOpen(false);
       setMessage("");
     }
@@ -49,9 +51,9 @@ export default function PondoLedger() {
   }
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      {storageStatus === "corrupt" && <p role="alert" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Saved browser data could not be read and was left untouched. New changes are temporary until the saved data is repaired.</p>}
-      {storageStatus === "unavailable" && <p role="status" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Browser storage is unavailable. Changes may not remain after this page closes.</p>}
+    <div className="pace-stagger space-y-5 sm:space-y-6">
+      {storageStatus === "corrupt" && <p role="alert" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Stored Pace data is malformed or from a newer version. It was left untouched, and new entries cannot be saved until the data is readable by this version.</p>}
+      {storageStatus === "unavailable" && <p role="status" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Browser storage is unavailable or blocked. Changes cannot be saved here.</p>}
       <section className="grid gap-4 sm:grid-cols-3">
         <Card className="relative isolate overflow-hidden bg-linear-to-br from-[#392d54] to-[#596187] p-5 text-white sm:col-span-3 sm:p-6">
           <OrbitArt className="absolute -right-9 -bottom-12 -z-10 w-[min(75%,20rem)] text-[#c7b9ec]/35" />

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Pencil, PiggyBank, Plus, Smartphone, Trash2 } from "lucide-react";
 import { usePaceData } from "@/components/data/PaceDataProvider";
 import { formatMoney, formatShiftDate } from "@/lib/dashboard-data";
+import { calculateSavingsTotals, roundMoney } from "@/lib/pace-calculations.mjs";
 import Badge from "@/components/ui/Badge";
 import Card from "@/components/ui/Card";
 import ProgressBar from "@/components/ui/ProgressBar";
@@ -14,7 +15,7 @@ import OrbitArt from "@/components/ui/OrbitArt";
 
 const transactionLabels = [{ value: "contribution", label: "Contribution" }, { value: "withdrawal", label: "Withdrawal" }];
 const transactionDelta = (item) => item.type === "contribution" ? item.amount : -item.amount;
-const getGoalBalance = (goal) => goal.transactions.reduce((total, item) => total + transactionDelta(item), 0);
+const getGoalBalance = (goal) => roundMoney(goal.transactions.reduce((total, item) => total + transactionDelta(item), 0));
 
 function GoalCard({ goal, onEdit, onDelete, onAddTransaction, onEditTransaction, onDeleteTransaction }) {
   const balance = getGoalBalance(goal);
@@ -27,7 +28,7 @@ function GoalCard({ goal, onEdit, onDelete, onAddTransaction, onEditTransaction,
     const ordered = [...goal.transactions]
       .sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt ?? 0) - (b.createdAt ?? 0))
     const result = ordered.reduce((state, transaction) => {
-      const runningBalance = state.balance + transactionDelta(transaction);
+      const runningBalance = roundMoney(state.balance + transactionDelta(transaction));
       return { balance: runningBalance, entries: [...state.entries, { ...transaction, runningBalance }] };
     }, { balance: 0, entries: [] });
     return result.entries.reverse();
@@ -59,19 +60,25 @@ function GoalCard({ goal, onEdit, onDelete, onAddTransaction, onEditTransaction,
 }
 
 export default function SavingsGoalManager({ iphoneOnly = false }) {
-  const { savingsGoals, saveSavingsGoal, deleteSavingsGoal, storageStatus } = usePaceData();
+  const { savingsGoals, saveSavingsGoal, deleteSavingsGoal, storageStatus, playSound, celebrate } = usePaceData();
   const [goalDialogOpen, setGoalDialogOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState(null);
   const [transactionDetails, setTransactionDetails] = useState(null);
   const [message, setMessage] = useState("");
   const shownGoals = iphoneOnly ? savingsGoals.filter((goal) => goal.kind === "iphone") : savingsGoals;
   const selectedGoal = transactionDetails && savingsGoals.find((goal) => goal.id === transactionDetails.goalId);
-  const goalTotal = shownGoals.reduce((sum, goal) => sum + getGoalBalance(goal), 0);
-  const targetTotal = shownGoals.reduce((sum, goal) => sum + goal.target, 0);
+  const totals = calculateSavingsTotals(shownGoals);
+  const goalTotal = totals.saved;
+  const targetTotal = totals.target;
 
   function saveGoal(goal) {
+    const previous = savingsGoals.find((item) => item.id === goal.id);
+    const crossedTarget = previous && getGoalBalance(previous) < previous.target && getGoalBalance(goal) >= goal.target;
     const accepted = saveSavingsGoal(goal);
-    if (accepted) setGoalDialogOpen(false);
+    if (accepted) {
+      if (crossedTarget) { playSound("goal"); celebrate("goal"); }
+      setGoalDialogOpen(false);
+    }
     return accepted;
   }
 
@@ -83,8 +90,13 @@ export default function SavingsGoalManager({ iphoneOnly = false }) {
         ? selectedGoal.transactions.map((item) => item.id === transaction.id ? transaction : item)
         : [transaction, ...selectedGoal.transactions],
     };
+    const wasBelowTarget = getGoalBalance(selectedGoal) < selectedGoal.target;
     const accepted = saveSavingsGoal(nextGoal);
-    if (accepted) setTransactionDetails(null);
+    if (accepted) {
+      playSound("transaction");
+      if (wasBelowTarget && getGoalBalance(nextGoal) >= nextGoal.target) { playSound("goal"); celebrate("goal"); }
+      setTransactionDetails(null);
+    }
     return accepted;
   }
 
@@ -103,9 +115,9 @@ export default function SavingsGoalManager({ iphoneOnly = false }) {
 
   const goalKind = iphoneOnly ? "iphone" : "standard";
 
-  return <div className="space-y-5 sm:space-y-6">
-    {storageStatus === "corrupt" && <p role="alert" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Saved browser data could not be read and was left untouched. Changes are temporary until the saved data is repaired.</p>}
-    {storageStatus === "unavailable" && <p role="status" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Browser storage is unavailable. Changes may not remain after this page closes.</p>}
+  return <div className="pace-stagger space-y-5 sm:space-y-6">
+    {storageStatus === "corrupt" && <p role="alert" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Stored Pace data is malformed or from a newer version. It was left untouched, and new goals or entries cannot be saved until the data is readable by this version.</p>}
+    {storageStatus === "unavailable" && <p role="status" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Browser storage is unavailable or blocked. Changes cannot be saved here.</p>}
     <section className="grid gap-4 min-[660px]:grid-cols-2">
       <Card className="relative isolate overflow-hidden bg-linear-to-br from-[#392d54] to-[#596187] p-5 text-white sm:p-6"><OrbitArt className="absolute -right-9 -bottom-12 -z-10 w-[min(75%,20rem)] text-[#c7b9ec]/35" /><p className="text-sm font-bold text-white/80">{iphoneOnly ? "iPhone savings" : "Total savings"}</p><p className="mt-2 font-display text-4xl font-medium tracking-tight tabular-nums">{formatMoney(goalTotal)}</p><p className="mt-1 text-sm text-white/75">Across {shownGoals.length} {shownGoals.length === 1 ? "goal" : "goals"}</p></Card>
       <Card className="flex flex-col justify-between gap-4 p-5 sm:p-6"><div><p className="text-sm font-bold text-muted">Combined targets</p><p className="mt-2 font-display text-3xl font-medium tabular-nums">{formatMoney(targetTotal)}</p><p className="mt-1 text-sm text-muted">{iphoneOnly ? "iPhone model target price" : "The iPhone goal is included once in this total."}</p></div>{!iphoneOnly && <button type="button" disabled={storageStatus === "loading"} onClick={() => { setEditingGoal(null); setGoalDialogOpen(true); }} className="inline-flex min-h-11 self-start items-center gap-2 rounded-full bg-accent px-5 text-sm font-bold text-white hover:bg-purple-deep disabled:opacity-60"><Plus aria-hidden="true" size={16} />Add goal</button>}</Card>

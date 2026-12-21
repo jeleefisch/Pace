@@ -10,7 +10,7 @@ import ShiftDialog from "@/components/work-log/ShiftDialog";
 import EmptyStatePanel from "@/components/ui/EmptyStatePanel";
 
 export default function WorkLog() {
-  const { shifts, storageStatus, addShift, updateShift, deleteShift, setShiftPaid } = usePaceData();
+  const { shifts, storageStatus, addShift, updateShift, deleteShift, setShiftPaid, playSound, celebrate } = usePaceData();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingShift, setEditingShift] = useState(null);
 
@@ -25,10 +25,21 @@ export default function WorkLog() {
   }
 
   function saveShift(shift) {
+    const isFirstShift = !editingShift && shifts.length === 0;
     const saved = editingShift ? updateShift(shift) : addShift(shift);
     if (!saved) return false;
+    playSound("shift");
+    if (isFirstShift) celebrate("shift");
     setDialogOpen(false);
     return true;
+  }
+
+  function togglePaid(shift) {
+    const paid = !shift.paid;
+    if (setShiftPaid(shift.id, paid) && paid) {
+      playSound("paid");
+      celebrate("paid");
+    }
   }
 
   function confirmDelete(shift) {
@@ -39,9 +50,9 @@ export default function WorkLog() {
   const orderedShifts = [...shifts].sort((a, b) => b.date.localeCompare(a.date));
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      {storageStatus === "corrupt" && <p role="alert" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Pace could not read the saved browser data. It has been left untouched to protect your records. New changes will remain in this page until the stored data is repaired.</p>}
-      {storageStatus === "unavailable" && <p role="status" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Browser storage is unavailable. Changes are temporary and may not remain after this page closes.</p>}
+    <div className="pace-stagger space-y-5 sm:space-y-6">
+      {storageStatus === "corrupt" && <p role="alert" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Stored Pace data is malformed or from a newer version. It was left untouched, and new shifts cannot be saved until the data is readable by this version.</p>}
+      {storageStatus === "unavailable" && <p role="status" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Browser storage is unavailable or blocked. Changes cannot be saved here.</p>}
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-5 sm:px-6">
           <div><h2 className="font-display text-2xl font-medium">Work Shifts</h2><p className="mt-1 text-sm text-muted">Add and manage your 8-hour shifts.</p></div>
@@ -56,7 +67,7 @@ export default function WorkLog() {
             </div>
             <div className="min-w-24 text-left sm:text-right"><p className="font-bold tabular-nums">{formatMoney(shift.amount)}</p><Badge>{shift.paid ? "Paid" : "Unpaid"}</Badge></div>
             <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
-              <button type="button" onClick={() => setShiftPaid(shift.id, !shift.paid)} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line px-3 text-xs font-bold text-purple-deep hover:bg-tint"><Check aria-hidden="true" size={14} />Mark {shift.paid ? "unpaid" : "paid"}</button>
+              <button type="button" onClick={() => togglePaid(shift)} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line px-3 text-xs font-bold text-purple-deep hover:bg-tint"><Check aria-hidden="true" size={14} />Mark {shift.paid ? "unpaid" : "paid"}</button>
               <button type="button" onClick={() => openEdit(shift)} aria-label={`Edit shift on ${formatShiftDate(shift.date)}`} className="grid size-10 place-items-center rounded-full border border-line text-purple-deep hover:bg-tint"><Pencil aria-hidden="true" size={15} /></button>
               <button type="button" onClick={() => confirmDelete(shift)} aria-label={`Delete shift on ${formatShiftDate(shift.date)}`} className="grid size-10 place-items-center rounded-full border border-line text-red-700 hover:bg-red-50"><Trash2 aria-hidden="true" size={15} /></button>
             </div>

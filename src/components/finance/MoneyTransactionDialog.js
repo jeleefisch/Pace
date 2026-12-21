@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { formatMoney, getDeviceDateKey } from "@/lib/dashboard-data";
+import { formatDateKey, formatMoney, getDeviceDateKey, parseLocalDate } from "@/lib/dashboard-data";
+import { roundMoney } from "@/lib/pace-calculations.mjs";
 import DatePickerField from "@/components/ui/DatePickerField";
 
 export default function MoneyTransactionDialog({ transaction = null, initialType, labels, title, storageStatus, onClose, onSave }) {
   const dialog = useRef(null);
+  const submitting = useRef(false);
   const [date, setDate] = useState(() => transaction?.date ?? getDeviceDateKey());
   const [type, setType] = useState(() => transaction?.type ?? initialType ?? labels[0].value);
   const [amount, setAmount] = useState(() => String(transaction?.amount ?? ""));
@@ -22,18 +24,21 @@ export default function MoneyTransactionDialog({ transaction = null, initialType
 
   function submit(event) {
     event.preventDefault();
+    if (submitting.current) return;
     const numericAmount = Number(amount);
-    if (!date) return setError("Choose a date.");
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0) return setError("Enter an amount greater than zero.");
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parseLocalDate(date).getTime()) || formatDateKey(parseLocalDate(date)) !== date) return setError("Choose a valid date.");
+    if (!amount.trim() || !Number.isFinite(numericAmount) || roundMoney(numericAmount) <= 0 || numericAmount > 100_000_000) return setError("Enter an amount of at least PHP 0.01 and no more than PHP 100,000,000.");
+    submitting.current = true;
     const accepted = onSave({
       id: transaction?.id ?? globalThis.crypto?.randomUUID?.() ?? `entry-${Date.now()}`,
       date,
       type,
-      amount: numericAmount,
+      amount: roundMoney(numericAmount),
       note: note.trim(),
       createdAt: transaction?.createdAt ?? Date.now(),
     });
     if (!accepted) {
+      submitting.current = false;
       setError(storageStatus === "corrupt" || storageStatus === "unavailable" || storageStatus === "loading"
         ? "This entry was not saved because browser storage is unavailable or the saved data could not be read. Existing data was left untouched."
         : "This entry would make the balance negative. Reduce the amount or change the entry type.");
@@ -48,8 +53,8 @@ export default function MoneyTransactionDialog({ transaction = null, initialType
         <form onSubmit={submit} className="mt-5 space-y-4">
           <DatePickerField id="money-entry-date" label="Date" value={date} required onChange={setDate} />
           <fieldset><legend className="mb-2 text-sm font-bold">Entry type</legend><div className="grid grid-cols-2 gap-2">{labels.map((item) => <button type="button" key={item.value} aria-pressed={type === item.value} onClick={() => setType(item.value)} className={`min-h-11 rounded-control border px-3 text-sm font-bold ${type === item.value ? "border-purple bg-tint text-purple-deep" : "border-line text-muted hover:bg-tint"}`}>{item.label}</button>)}</div></fieldset>
-          <label htmlFor="money-entry-amount" className="grid gap-1.5 text-sm font-bold">Amount<input id="money-entry-amount" type="number" min="0.01" step="0.01" inputMode="decimal" required value={amount} onChange={(event) => setAmount(event.target.value)} className="min-h-11 rounded-control border border-line bg-surface px-3 font-normal" /><span className="text-xs font-normal text-muted">Example: {formatMoney(100)}</span></label>
-          <label htmlFor="money-entry-note" className="grid gap-1.5 text-sm font-bold">Note <span className="font-normal text-muted">(optional)</span><input id="money-entry-note" maxLength="160" value={note} onChange={(event) => setNote(event.target.value)} className="min-h-11 rounded-control border border-line bg-surface px-3 font-normal" /></label>
+          <label htmlFor="money-entry-amount" className="grid gap-1.5 text-sm font-bold">Amount<input id="money-entry-amount" type="number" min="0.01" max="100000000" step="0.01" inputMode="decimal" required value={amount} onChange={(event) => { setAmount(event.target.value); setError(""); }} className="min-h-11 rounded-control border border-line bg-surface px-3 font-normal" /><span className="text-xs font-normal text-muted">Example: {formatMoney(100)}</span></label>
+          <label htmlFor="money-entry-note" className="grid gap-1.5 text-sm font-bold">Note <span className="font-normal text-muted">(optional)</span><input id="money-entry-note" maxLength="160" value={note} onChange={(event) => { setNote(event.target.value); setError(""); }} className="min-h-11 rounded-control border border-line bg-surface px-3 font-normal" /></label>
           {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
           <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end"><button type="button" onClick={onClose} className="min-h-11 rounded-full border border-line px-5 text-sm font-bold hover:bg-tint">Cancel</button><button type="submit" className="min-h-11 rounded-full bg-accent px-5 text-sm font-bold text-white hover:bg-purple-deep">Save entry</button></div>
         </form>

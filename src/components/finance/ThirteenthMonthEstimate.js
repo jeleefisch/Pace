@@ -1,31 +1,36 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Gift, Info } from "lucide-react";
 import { usePaceData } from "@/components/data/PaceDataProvider";
 import { PAY_RATES } from "@/config/pay-rates";
 import { formatMoney } from "@/lib/dashboard-data";
+import { calculateThirteenthMonth, roundMoney } from "@/lib/pace-calculations.mjs";
 import Card from "@/components/ui/Card";
 import OrbitArt from "@/components/ui/OrbitArt";
 
 function PriorPayField({ value, onSave }) {
   const [draft, setDraft] = useState(String(value));
   const [message, setMessage] = useState("");
+  const saving = useRef(false);
 
   function submit(event) {
     event.preventDefault();
     const amount = Number(draft);
-    if (!Number.isFinite(amount) || amount < 0) {
-      setMessage("Enter zero or a positive amount.");
+    if (saving.current) return;
+    if (!draft.trim() || !Number.isFinite(amount) || amount < 0 || amount > 100_000_000) {
+      setMessage("Enter an amount from 0 to PHP 100,000,000.");
       return;
     }
-    if (onSave(amount)) setMessage("Saved for this calendar year.");
+    saving.current = true;
+    if (onSave(roundMoney(amount))) setMessage("Saved for this calendar year.");
     else setMessage("This amount could not be saved.");
+    saving.current = false;
   }
 
   return <form onSubmit={submit} className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
     <label htmlFor="prior-basic-pay" className="grid gap-1.5 text-sm font-bold">Basic pay earned before using Pace this year
-      <input id="prior-basic-pay" type="number" min="0" step="0.01" inputMode="decimal" value={draft} onChange={(event) => { setDraft(event.target.value); setMessage(""); }} className="min-h-11 rounded-control border border-line bg-surface px-3 font-normal" />
+      <input id="prior-basic-pay" type="number" min="0" max="100000000" step="0.01" inputMode="decimal" value={draft} onChange={(event) => { setDraft(event.target.value); setMessage(""); }} className="min-h-11 rounded-control border border-line bg-surface px-3 font-normal" />
       <span className="text-xs font-normal leading-5 text-muted">Enter basic pay only. Leave at 0 if you have no earlier amount to add.</span>
     </label>
     <button type="submit" className="min-h-11 rounded-full bg-accent px-5 text-sm font-bold text-white hover:bg-purple-deep">Save amount</button>
@@ -48,12 +53,13 @@ export default function ThirteenthMonthEstimate() {
   const yearShifts = shifts.filter((shift) => shift.date.startsWith(`${year}-`));
   const shiftBasicPay = yearShifts.length * PAY_RATES.thirteenthMonthBasicPerShift;
   const priorPayForYear = thirteenthMonthPriorPayYear === year ? thirteenthMonthPriorPay : 0;
-  const estimate = (shiftBasicPay + priorPayForYear) / 12;
+  // Pace's estimate rule: PHP 600 basic pay per current-year shift plus prior basic pay, divided by 12; differential and OT are excluded.
+  const estimate = calculateThirteenthMonth(yearShifts, year, priorPayForYear, PAY_RATES.thirteenthMonthBasicPerShift);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 sm:space-y-6">
-      {storageStatus === "corrupt" && <p role="alert" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Saved browser data could not be read and was left untouched. Changes are temporary until the saved data is repaired.</p>}
-      {storageStatus === "unavailable" && <p role="status" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Browser storage is unavailable. Changes may not remain after this page closes.</p>}
+    <div className="pace-stagger mx-auto max-w-3xl space-y-5 sm:space-y-6">
+      {storageStatus === "corrupt" && <p role="alert" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Stored Pace data is malformed or from a newer version. It was left untouched, and new estimates cannot be saved until the data is readable by this version.</p>}
+      {storageStatus === "unavailable" && <p role="status" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Browser storage is unavailable or blocked. Changes cannot be saved here.</p>}
       <Card className="overflow-hidden">
         <div className="relative isolate overflow-hidden bg-[linear-gradient(130deg,#392d54_4%,#514170_62%,#4b557d_100%)] p-6 text-white sm:p-8">
           <OrbitArt className="absolute -right-8 -bottom-14 -z-10 w-[min(75%,20rem)] text-[#c7b9ec]/35" />
@@ -68,7 +74,7 @@ export default function ThirteenthMonthEstimate() {
           </dl>
           <p className="mt-4 text-sm font-semibold">Calculation: (basic pay from this year’s shifts + earlier basic pay) ÷ 12.</p>
           <PriorPayField key={`${year}-${priorPayForYear}`} value={priorPayForYear} onSave={(amount) => saveThirteenthMonthPriorPay(amount, year)} />
-          <p className="mt-4 flex items-start gap-2 border-t border-line pt-4 text-sm leading-6 text-muted"><Info aria-hidden="true" size={17} className="mt-0.5 shrink-0 text-purple" />This is an estimate. Basic pay is PHP 600 per shift for both day and night. Night differential and overtime are excluded. This estimate is not added to Pondo.</p>
+          <p className="mt-4 flex items-start gap-2 border-t border-line pt-4 text-sm leading-6 text-muted"><Info aria-hidden="true" size={17} className="mt-0.5 shrink-0 text-purple" />This is an estimate and may differ from company policy. Basic pay is PHP 600 per shift for both day and night. Night differential and overtime are excluded. This estimate is not added to Pondo.</p>
         </div>
       </Card>
     </div>
