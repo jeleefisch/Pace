@@ -1,12 +1,5 @@
-import { Wallet } from "lucide-react";
-import PlaceholderPage from "@/components/ui/PlaceholderPage";
+import PondoLedger from "@/components/finance/PondoLedger";
 
 export default function PayrollPage() {
-  return (
-    <PlaceholderPage
-      description="See your salary details and payout history in one place."
-      icon={Wallet}
-      label="Pondo"
-    />
-  );
+  return <PondoLedger />;
 }

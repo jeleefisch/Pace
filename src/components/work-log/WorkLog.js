@@ -7,6 +7,7 @@ import { formatMoney, formatShiftDate, formatShiftWeekday } from "@/lib/dashboar
 import Badge from "@/components/ui/Badge";
 import Card from "@/components/ui/Card";
 import ShiftDialog from "@/components/work-log/ShiftDialog";
+import EmptyStatePanel from "@/components/ui/EmptyStatePanel";
 
 export default function WorkLog() {
   const { shifts, storageStatus, addShift, updateShift, deleteShift, setShiftPaid } = usePaceData();
@@ -24,9 +25,10 @@ export default function WorkLog() {
   }
 
   function saveShift(shift) {
-    if (editingShift) updateShift(shift);
-    else addShift(shift);
+    const saved = editingShift ? updateShift(shift) : addShift(shift);
+    if (!saved) return false;
     setDialogOpen(false);
+    return true;
   }
 
   function confirmDelete(shift) {
@@ -59,7 +61,7 @@ export default function WorkLog() {
               <button type="button" onClick={() => confirmDelete(shift)} aria-label={`Delete shift on ${formatShiftDate(shift.date)}`} className="grid size-10 place-items-center rounded-full border border-line text-red-700 hover:bg-red-50"><Trash2 aria-hidden="true" size={15} /></button>
             </div>
           </li>
-        ))}</ul> : <div className="border-t border-line px-5 py-8 text-center sm:px-6"><p className="font-semibold">No shifts yet</p><p className="mt-1 text-sm text-muted">Add a shift to start tracking your pay.</p></div>}
+        ))}</ul> : <div className="border-t border-line p-3 sm:p-4"><EmptyStatePanel icon={CalendarDays} title="Start your work log." description="Add a day or night shift and Pace will keep your applied rates and pay together here." className="shadow-none" /></div>}
       </Card>
       {dialogOpen && <ShiftDialog key={editingShift?.id ?? "new-shift"} shift={editingShift} onClose={() => setDialogOpen(false)} onSave={saveShift} />}
     </div>

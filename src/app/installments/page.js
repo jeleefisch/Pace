@@ -1,12 +1,5 @@
-import { Smartphone } from "lucide-react";
-import PlaceholderPage from "@/components/ui/PlaceholderPage";
+import SavingsGoalManager from "@/components/finance/SavingsGoalManager";
 
 export default function InstallmentsPage() {
-  return (
-    <PlaceholderPage
-      description="Your iPhone savings and installment details will appear here."
-      icon={Smartphone}
-      label="iPhone"
-    />
-  );
+  return <SavingsGoalManager iphoneOnly />;
 }

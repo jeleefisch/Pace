@@ -1,22 +1,5 @@
 const NICE_INTERVAL_STEPS = [1, 2, 2.5, 5, 10];
 
-export const savingsGoals = [
-  {
-    title: "Savings Progress",
-    saved: 12500,
-    goal: 30000,
-    icon: "savings",
-    tone: "purple",
-  },
-  {
-    title: "iPhone Savings Progress",
-    saved: 28000,
-    goal: 55000,
-    icon: "phone",
-    tone: "blue",
-  },
-];
-
 const dateKey = (date) => {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -38,12 +21,13 @@ const sumAmounts = (items) =>
 
 function niceChartInterval(total) {
   const safeTotal = Number.isFinite(total) && total > 0 ? total : 0;
+  if (safeTotal === 0) return 1000;
 
   const scale = 10 ** Math.floor(Math.log10(Math.max(safeTotal, 1) / 3));
   const step = NICE_INTERVAL_STEPS.find((value) => value * scale * 3 >= safeTotal) ?? 10;
   const interval = step * scale;
 
-  return Number.isFinite(interval) && interval > 0 ? interval : total / 3;
+  return Number.isFinite(interval) && interval > 0 ? interval : 1000;
 }
 
 export function deriveDashboardData(shifts, today) {

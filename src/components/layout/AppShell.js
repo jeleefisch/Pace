@@ -2,14 +2,14 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { navigationItems, pageDescriptions } from "./navigation";
+import { routeItems, pageDescriptions } from "./navigation";
 import PageHeader from "./PageHeader";
 import Sidebar from "./Sidebar";
 
 export default function AppShell({ children }) {
   const pathname = usePathname();
   const drawer = useRef(null);
-  const currentPage = navigationItems.find((item) => item.href === pathname) ?? navigationItems[0];
+  const currentPage = routeItems.find((item) => item.href === pathname) ?? routeItems[0];
   const description = pageDescriptions[pathname] ?? pageDescriptions["/"];
 
   useEffect(() => {

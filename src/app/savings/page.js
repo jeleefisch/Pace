@@ -1,12 +1,5 @@
-import { PiggyBank } from "lucide-react";
-import PlaceholderPage from "@/components/ui/PlaceholderPage";
+import SavingsGoalManager from "@/components/finance/SavingsGoalManager";
 
 export default function SavingsPage() {
-  return (
-    <PlaceholderPage
-      description="Your savings goals and progress will appear here."
-      icon={PiggyBank}
-      label="Savings"
-    />
-  );
+  return <SavingsGoalManager />;
 }

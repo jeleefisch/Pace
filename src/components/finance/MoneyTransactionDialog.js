@@ -1,0 +1,59 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
+import { formatMoney, getDeviceDateKey } from "@/lib/dashboard-data";
+import DatePickerField from "@/components/ui/DatePickerField";
+
+export default function MoneyTransactionDialog({ transaction = null, initialType, labels, title, storageStatus, onClose, onSave }) {
+  const dialog = useRef(null);
+  const [date, setDate] = useState(() => transaction?.date ?? getDeviceDateKey());
+  const [type, setType] = useState(() => transaction?.type ?? initialType ?? labels[0].value);
+  const [amount, setAmount] = useState(() => String(transaction?.amount ?? ""));
+  const [note, setNote] = useState(() => transaction?.note ?? "");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return undefined;
+    element.showModal();
+    return () => { if (element.open) element.close(); };
+  }, []);
+
+  function submit(event) {
+    event.preventDefault();
+    const numericAmount = Number(amount);
+    if (!date) return setError("Choose a date.");
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) return setError("Enter an amount greater than zero.");
+    const accepted = onSave({
+      id: transaction?.id ?? globalThis.crypto?.randomUUID?.() ?? `entry-${Date.now()}`,
+      date,
+      type,
+      amount: numericAmount,
+      note: note.trim(),
+      createdAt: transaction?.createdAt ?? Date.now(),
+    });
+    if (!accepted) {
+      setError(storageStatus === "corrupt" || storageStatus === "unavailable" || storageStatus === "loading"
+        ? "This entry was not saved because browser storage is unavailable or the saved data could not be read. Existing data was left untouched."
+        : "This entry would make the balance negative. Reduce the amount or change the entry type.");
+      return;
+    }
+  }
+
+  return (
+    <dialog ref={dialog} data-pace-dialog="" aria-labelledby="money-entry-title" onClose={onClose} onClick={(event) => { if (event.target === dialog.current) onClose(); }} className="fixed inset-0 m-auto max-h-[min(92dvh,42rem)] w-[calc(100%-1rem)] max-w-md overflow-y-auto rounded-panel border border-line bg-surface p-0 text-ink shadow-panel backdrop:bg-ink/40 sm:w-[calc(100%-2rem)]">
+      <div className="p-5 sm:p-6">
+        <div className="flex items-start justify-between gap-3"><div><h2 id="money-entry-title" className="font-display text-2xl font-medium">{transaction ? `Edit ${title}` : title}</h2><p className="mt-1 text-sm text-muted">Enter a positive amount. The selected type determines its effect on the balance.</p></div><button type="button" onClick={onClose} aria-label={`Close ${title} dialog`} className="grid size-10 shrink-0 place-items-center rounded-full border border-line hover:bg-tint"><X aria-hidden="true" size={18} /></button></div>
+        <form onSubmit={submit} className="mt-5 space-y-4">
+          <DatePickerField id="money-entry-date" label="Date" value={date} required onChange={setDate} />
+          <fieldset><legend className="mb-2 text-sm font-bold">Entry type</legend><div className="grid grid-cols-2 gap-2">{labels.map((item) => <button type="button" key={item.value} aria-pressed={type === item.value} onClick={() => setType(item.value)} className={`min-h-11 rounded-control border px-3 text-sm font-bold ${type === item.value ? "border-purple bg-tint text-purple-deep" : "border-line text-muted hover:bg-tint"}`}>{item.label}</button>)}</div></fieldset>
+          <label htmlFor="money-entry-amount" className="grid gap-1.5 text-sm font-bold">Amount<input id="money-entry-amount" type="number" min="0.01" step="0.01" inputMode="decimal" required value={amount} onChange={(event) => setAmount(event.target.value)} className="min-h-11 rounded-control border border-line bg-surface px-3 font-normal" /><span className="text-xs font-normal text-muted">Example: {formatMoney(100)}</span></label>
+          <label htmlFor="money-entry-note" className="grid gap-1.5 text-sm font-bold">Note <span className="font-normal text-muted">(optional)</span><input id="money-entry-note" maxLength="160" value={note} onChange={(event) => setNote(event.target.value)} className="min-h-11 rounded-control border border-line bg-surface px-3 font-normal" /></label>
+          {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
+          <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end"><button type="button" onClick={onClose} className="min-h-11 rounded-full border border-line px-5 text-sm font-bold hover:bg-tint">Cancel</button><button type="submit" className="min-h-11 rounded-full bg-accent px-5 text-sm font-bold text-white hover:bg-purple-deep">Save entry</button></div>
+        </form>
+      </div>
+    </dialog>
+  );
+}

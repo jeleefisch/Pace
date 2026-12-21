@@ -51,7 +51,7 @@ export default function ShiftDialog({ shift = null, onClose, onSave }) {
       setError("Overtime hours must be zero or more.");
       return;
     }
-    onSave({
+    const saved = onSave({
       id: shift?.id ?? globalThis.crypto?.randomUUID?.() ?? `shift-${Date.now()}`,
       date,
       shiftType,
@@ -62,6 +62,7 @@ export default function ShiftDialog({ shift = null, onClose, onSave }) {
       amount: pay,
       paid: shift?.paid ?? false,
     });
+    if (!saved) setError("Shift not saved. Browser storage is unavailable or the saved data could not be read. Your existing data was left untouched.");
   }
 
   return (

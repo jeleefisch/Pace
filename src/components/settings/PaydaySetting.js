@@ -5,13 +5,15 @@ import { usePaceData } from "@/components/data/PaceDataProvider";
 import { formatShiftDate } from "@/lib/dashboard-data";
 import Card from "@/components/ui/Card";
 import DatePickerField from "@/components/ui/DatePickerField";
+import OrbitArt from "@/components/ui/OrbitArt";
 
 export default function PaydaySetting() {
   const { nextPayday, saveNextPayday, storageStatus } = usePaceData();
 
   return (
-    <Card className="max-w-2xl p-5 sm:p-7">
-      <div className="flex items-start gap-3">
+    <Card className="relative isolate max-w-2xl overflow-hidden p-5 sm:p-7">
+      <OrbitArt className="absolute -top-20 -right-24 -z-10 w-64 text-purple/10" />
+      <div className="relative flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-tint text-purple"><CalendarDays aria-hidden="true" size={18} /></span>
         <div><h2 className="font-display text-2xl font-medium">Payday schedule</h2><p className="mt-1 text-sm leading-6 text-muted">Choose your next payday. Pace repeats it every 14 days from that date and saves it in this browser.</p></div>
       </div>

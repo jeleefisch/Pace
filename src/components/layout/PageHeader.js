@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Bell, Menu } from "lucide-react";
+import { Bell, CalendarDays, Menu } from "lucide-react";
+import { useEffect, useState } from "react";
 
 function IconButton({ label, children, onClick }) {
   return (
@@ -16,6 +17,14 @@ function IconButton({ label, children, onClick }) {
 }
 
 export default function PageHeader({ title, description, onOpenNavigation }) {
+  const [today, setToday] = useState(null);
+  useEffect(() => {
+    // Read device-local month after hydration to keep the server markup stable.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setToday(new Date());
+  }, []);
+  const monthLabel = today ? new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric" }).format(today) : "";
+
   return (
     <header className="bg-workspace">
       <div className="mx-auto max-w-[1410px] px-5 sm:px-8 xl:px-10">
@@ -45,7 +54,8 @@ export default function PageHeader({ title, description, onOpenNavigation }) {
             </h1>
             <p className="mt-2.5 text-sm leading-6 text-muted sm:text-base">{description}</p>
           </div>
-          <div className="hidden shrink-0 self-start lg:block">
+          <div className="hidden shrink-0 items-center gap-2.5 self-start lg:flex">
+            {today && <time dateTime={`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface/80 px-4 text-sm font-bold text-muted"><CalendarDays aria-hidden="true" size={16} className="text-purple" />{monthLabel}</time>}
             <IconButton label="Notifications">
               <Bell aria-hidden="true" size={18} strokeWidth={1.8} />
             </IconButton>
