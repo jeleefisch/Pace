@@ -1,8 +1,14 @@
+/*
+ * Schema: version, shifts, nextPayday, pondoTransactions, savingsGoals,
+ * thirteenthMonthPriorPay/year, and preferences (soundEffects, celebrations,
+ * animations). Loads never write; invalid or newer stored data is preserved.
+ */
 export const PACE_STORAGE_KEY = "pace-local-data-v1";
-export const PACE_STORAGE_VERSION = 1;
+export const CURRENT_VERSION = 1;
+export const PACE_STORAGE_VERSION = CURRENT_VERSION;
 
 export const DEFAULT_PACE_DATA = {
-  version: PACE_STORAGE_VERSION,
+  version: CURRENT_VERSION,
   shifts: [],
   nextPayday: "",
   pondoTransactions: [],
@@ -11,6 +17,10 @@ export const DEFAULT_PACE_DATA = {
   thirteenthMonthPriorPayYear: null,
   preferences: { soundEffects: true, celebrations: true, animations: true },
 };
+
+const MIGRATIONS = Object.freeze({
+  // 0: (data) => ({ ...data, version: 1 }),
+});
 
 function isPlainObject(value) {
   return value !== null && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype;
@@ -25,9 +35,25 @@ function isDateKey(value) {
 
 const MAX_STORED_AMOUNT = 100_000_000;
 
+export function migratePaceData(value, migrations = MIGRATIONS) {
+  if (!isPlainObject(value) || !Number.isInteger(value.version) || value.version < 0 || value.version > CURRENT_VERSION) {
+    return null;
+  }
+
+  let migrated = JSON.parse(JSON.stringify(value));
+  while (migrated.version < CURRENT_VERSION) {
+    const migration = migrations[migrated.version];
+    if (typeof migration !== "function") return null;
+    const next = migration(migrated);
+    if (!isPlainObject(next) || next.version !== migrated.version + 1) return null;
+    migrated = next;
+  }
+  return migrated;
+}
+
 export function validatePaceData(data) {
   if (
-    !Number.isInteger(data.version) || data.version < 1 || data.version > PACE_STORAGE_VERSION ||
+    !Number.isInteger(data.version) || data.version < 1 || data.version > CURRENT_VERSION ||
     !Array.isArray(data.shifts) ||
     data.shifts.some((shift) =>
       !shift || typeof shift !== "object" || Array.isArray(shift) ||
@@ -88,10 +114,16 @@ export function normalizePaceData(value) {
 export function parsePaceBackup(value) {
   if (!isPlainObject(value)) return { ok: false, reason: "The backup must contain a JSON object." };
   if (!Number.isInteger(value.version)) return { ok: false, reason: "The backup is missing a valid version number." };
-  if (value.version > PACE_STORAGE_VERSION) return { ok: false, reason: "This backup was created by a newer Pace version." };
+  if (value.version > CURRENT_VERSION) return { ok: false, reason: "This backup was created by a newer Pace version." };
   const normalized = normalizePaceData(value);
   if (!normalized) return { ok: false, reason: "The backup contains invalid fields, entries, or a negative balance." };
   return { ok: true, data: normalized };
+}
+
+function getStorage(storage) {
+  if (storage !== undefined) return storage;
+  if (typeof window === "undefined") return null;
+  return window.localStorage;
 }
 
 function withoutReadMetadata(value) {
@@ -99,12 +131,12 @@ function withoutReadMetadata(value) {
   return data;
 }
 
-export function readPaceData() {
-  if (typeof window === "undefined") return { status: "unavailable" };
-
+export function readPaceData({ storage, migrations = MIGRATIONS } = {}) {
   let raw;
   try {
-    raw = window.localStorage.getItem(PACE_STORAGE_KEY);
+    const targetStorage = getStorage(storage);
+    if (!targetStorage) return { status: "unavailable" };
+    raw = targetStorage.getItem(PACE_STORAGE_KEY);
   } catch {
     return { status: "unavailable" };
   }
@@ -117,45 +149,53 @@ export function readPaceData() {
     return { status: "corrupt", reason: "malformed" };
   }
   if (!isPlainObject(parsed)) return { status: "corrupt", reason: "malformed" };
-  if (parsed.version != null && Number.isInteger(parsed.version) && parsed.version > PACE_STORAGE_VERSION) {
+  if (parsed.version != null && Number.isInteger(parsed.version) && parsed.version > CURRENT_VERSION) {
     return { status: "corrupt", reason: "newer-version" };
   }
 
-  const data = normalizePaceData(parsed);
+  const dataToValidate = Number.isInteger(parsed.version) && parsed.version < CURRENT_VERSION
+    ? migratePaceData(parsed, migrations)
+    : parsed;
+  if (!dataToValidate) return { status: "corrupt", reason: "malformed" };
+  const data = normalizePaceData(dataToValidate);
   return data ? { status: "ready", ...data } : { status: "corrupt", reason: "malformed" };
 }
 
-export function readRawPaceData() {
-  if (typeof window === "undefined") return { status: "unavailable" };
+export function readRawPaceData({ storage } = {}) {
   try {
-    const raw = window.localStorage.getItem(PACE_STORAGE_KEY);
+    const targetStorage = getStorage(storage);
+    if (!targetStorage) return { status: "unavailable" };
+    const raw = targetStorage.getItem(PACE_STORAGE_KEY);
     return raw === null ? { status: "missing" } : { status: "ready", raw };
   } catch {
     return { status: "unavailable" };
   }
 }
 
-export function writePaceData(data) {
-  if (typeof window === "undefined" || !isPlainObject(data)) return false;
+export function writePaceData(data, { storage } = {}) {
+  if (!isPlainObject(data)) return false;
   try {
-    const current = readPaceData();
+    const targetStorage = getStorage(storage);
+    if (!targetStorage) return false;
+    const current = readPaceData({ storage: targetStorage });
     if (current.status !== "missing" && current.status !== "ready") return false;
     const existingData = current.status === "ready" ? withoutReadMetadata(current) : DEFAULT_PACE_DATA;
-    const normalized = normalizePaceData({ ...existingData, ...data, version: PACE_STORAGE_VERSION });
+    const normalized = normalizePaceData({ ...existingData, ...data, version: CURRENT_VERSION });
     if (!normalized) return false;
-    window.localStorage.setItem(PACE_STORAGE_KEY, JSON.stringify(normalized));
+    targetStorage.setItem(PACE_STORAGE_KEY, JSON.stringify(normalized));
     return true;
   } catch {
     return false;
   }
 }
 
-export function replacePaceData(data) {
-  if (typeof window === "undefined") return false;
+export function replacePaceData(data, { storage } = {}) {
   const result = parsePaceBackup(data);
   if (!result.ok) return false;
   try {
-    window.localStorage.setItem(PACE_STORAGE_KEY, JSON.stringify(result.data));
+    const targetStorage = getStorage(storage);
+    if (!targetStorage) return false;
+    targetStorage.setItem(PACE_STORAGE_KEY, JSON.stringify(result.data));
     return true;
   } catch {
     return false;

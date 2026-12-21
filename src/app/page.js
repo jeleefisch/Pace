@@ -27,7 +27,9 @@ import {
   formatShiftWeekday,
   getNextPayday,
 } from "@/lib/dashboard-data";
-import { usePaceData } from "@/components/data/PaceDataProvider";
+import { useShifts } from "@/lib/hooks/useShifts";
+import { useSavingsGoals } from "@/lib/hooks/useSavingsGoals";
+import { usePreferences } from "@/lib/hooks/usePreferences";
 import ShiftDialog from "@/components/work-log/ShiftDialog";
 
 const axisDate = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric" });
@@ -295,7 +297,9 @@ function ProgressNote() {
 }
 
 function DashboardContent() {
-  const { shifts, nextPayday, addShift, storageStatus, savingsGoals, playSound, celebrate } = usePaceData();
+  const { shifts, storageStatus, addShift, playSound, celebrate } = useShifts();
+  const { savingsGoals } = useSavingsGoals();
+  const { nextPayday } = usePreferences();
   const [today, setToday] = useState(null);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   useEffect(() => {
@@ -321,7 +325,7 @@ function DashboardContent() {
         <RecentShifts shifts={dashboard.recentShifts} onAdd={() => setAddDialogOpen(true)} disabled={storageStatus === "loading"} />
         <ProgressNote />
       </div>
-      {addDialogOpen && <ShiftDialog onClose={() => setAddDialogOpen(false)} onSave={(shift) => { const first = shifts.length === 0; const saved = addShift(shift); if (saved) { playSound("shift"); if (first) celebrate("shift"); setAddDialogOpen(false); } return saved; }} />}
+      {addDialogOpen && <ShiftDialog onClose={() => setAddDialogOpen(false)} onSave={async (shift) => { const first = shifts.length === 0; const saved = await addShift(shift); if (saved) { playSound("shift"); if (first) celebrate("shift"); setAddDialogOpen(false); } return saved; }} />}
     </div>
   );
 }

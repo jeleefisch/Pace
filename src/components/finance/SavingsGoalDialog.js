@@ -18,7 +18,7 @@ export default function SavingsGoalDialog({ goal = null, kind = "standard", stor
     return () => { if (element.open) element.close(); };
   }, []);
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     if (submitting.current) return;
     const price = Number(target);
@@ -26,7 +26,7 @@ export default function SavingsGoalDialog({ goal = null, kind = "standard", stor
     if (name.trim().length > 80) return setError("Keep the goal name to 80 characters or fewer.");
     if (!target.trim() || !Number.isFinite(price) || Math.round(price * 100) <= 0 || price > 100_000_000) return setError("Enter a target of at least PHP 0.01 and no more than PHP 100,000,000.");
     submitting.current = true;
-    const accepted = onSave({
+    const accepted = await onSave({
       id: goal?.id ?? globalThis.crypto?.randomUUID?.() ?? `goal-${Date.now()}`,
       kind,
       name: name.trim(),

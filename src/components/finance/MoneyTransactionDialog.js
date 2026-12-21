@@ -22,14 +22,14 @@ export default function MoneyTransactionDialog({ transaction = null, initialType
     return () => { if (element.open) element.close(); };
   }, []);
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     if (submitting.current) return;
     const numericAmount = Number(amount);
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parseLocalDate(date).getTime()) || formatDateKey(parseLocalDate(date)) !== date) return setError("Choose a valid date.");
     if (!amount.trim() || !Number.isFinite(numericAmount) || roundMoney(numericAmount) <= 0 || numericAmount > 100_000_000) return setError("Enter an amount of at least PHP 0.01 and no more than PHP 100,000,000.");
     submitting.current = true;
-    const accepted = onSave({
+    const accepted = await onSave({
       id: transaction?.id ?? globalThis.crypto?.randomUUID?.() ?? `entry-${Date.now()}`,
       date,
       type,

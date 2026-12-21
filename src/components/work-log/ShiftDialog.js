@@ -43,7 +43,7 @@ export default function ShiftDialog({ shift = null, onClose, onSave }) {
   const effectiveOvertime = shiftType === "day" && validOvertime ? parsedOvertime : 0;
   const pay = calculateShiftPay(shiftType, effectiveOvertime, { ...PAY_RATES, day: appliedRate, night: appliedRate, dayOvertime: appliedOvertimeRate ?? 0 });
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     if (submitting.current) return;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parseLocalDate(date).getTime()) || formatDateKey(parseLocalDate(date)) !== date) {
@@ -55,7 +55,7 @@ export default function ShiftDialog({ shift = null, onClose, onSave }) {
       return;
     }
     submitting.current = true;
-    const saved = onSave({
+    const saved = await onSave({
       id: shift?.id ?? globalThis.crypto?.randomUUID?.(),
       date,
       shiftType,

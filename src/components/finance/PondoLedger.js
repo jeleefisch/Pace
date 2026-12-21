@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Pencil, Plus, Trash2, Wallet } from "lucide-react";
-import { usePaceData } from "@/components/data/PaceDataProvider";
+import { usePondo } from "@/lib/hooks/usePondo";
 import { formatMoney, formatShiftDate } from "@/lib/dashboard-data";
 import { roundMoney } from "@/lib/pace-calculations.mjs";
 import Card from "@/components/ui/Card";
@@ -14,7 +14,7 @@ const entryLabels = [{ value: "in", label: "Money in" }, { value: "out", label: 
 const signedAmount = (entry) => entry.type === "in" ? entry.amount : -entry.amount;
 
 export default function PondoLedger() {
-  const { pondoTransactions, pondoBalance, upsertPondoTransaction, deletePondoTransaction, storageStatus, playSound } = usePaceData();
+  const { pondoTransactions, pondoBalance, upsertPondoTransaction, deletePondoTransaction, storageStatus, playSound } = usePondo();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [message, setMessage] = useState("");
@@ -34,8 +34,8 @@ export default function PondoLedger() {
     return result.entries.reverse();
   }, [pondoTransactions]);
 
-  function saveEntry(entry) {
-    const accepted = upsertPondoTransaction(entry);
+  async function saveEntry(entry) {
+    const accepted = await upsertPondoTransaction(entry);
     if (accepted) {
       playSound("transaction");
       setDialogOpen(false);
@@ -44,9 +44,9 @@ export default function PondoLedger() {
     return accepted;
   }
 
-  function confirmDelete(entry) {
+  async function confirmDelete(entry) {
     if (!window.confirm(`Delete this ${entry.type === "in" ? "money-in" : "money-out"} entry from ${formatShiftDate(entry.date)}?`)) return;
-    if (!deletePondoTransaction(entry.id)) setMessage("This money-in entry cannot be deleted because it would make the Pondo balance negative.");
+    if (!await deletePondoTransaction(entry.id)) setMessage("This money-in entry cannot be deleted because it would make the Pondo balance negative.");
     else setMessage("");
   }
 

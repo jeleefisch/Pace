@@ -14,7 +14,7 @@ function PriorPayField({ value, onSave }) {
   const [message, setMessage] = useState("");
   const saving = useRef(false);
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     const amount = Number(draft);
     if (saving.current) return;
@@ -23,7 +23,7 @@ function PriorPayField({ value, onSave }) {
       return;
     }
     saving.current = true;
-    if (onSave(roundMoney(amount))) setMessage("Saved for this calendar year.");
+    if (await onSave(roundMoney(amount))) setMessage("Saved for this calendar year.");
     else setMessage("This amount could not be saved.");
     saving.current = false;
   }

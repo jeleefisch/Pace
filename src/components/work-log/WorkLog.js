@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CalendarDays, Check, Pencil, Plus, Trash2 } from "lucide-react";
-import { usePaceData } from "@/components/data/PaceDataProvider";
+import { useShifts } from "@/lib/hooks/useShifts";
 import { formatMoney, formatShiftDate, formatShiftWeekday } from "@/lib/dashboard-data";
 import Badge from "@/components/ui/Badge";
 import Card from "@/components/ui/Card";
@@ -10,7 +10,7 @@ import ShiftDialog from "@/components/work-log/ShiftDialog";
 import EmptyStatePanel from "@/components/ui/EmptyStatePanel";
 
 export default function WorkLog() {
-  const { shifts, storageStatus, addShift, updateShift, deleteShift, setShiftPaid, playSound, celebrate } = usePaceData();
+  const { shifts, storageStatus, addShift, updateShift, deleteShift, setShiftPaid, playSound, celebrate } = useShifts();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingShift, setEditingShift] = useState(null);
 
@@ -24,9 +24,9 @@ export default function WorkLog() {
     setDialogOpen(true);
   }
 
-  function saveShift(shift) {
+  async function saveShift(shift) {
     const isFirstShift = !editingShift && shifts.length === 0;
-    const saved = editingShift ? updateShift(shift) : addShift(shift);
+    const saved = await (editingShift ? updateShift(shift) : addShift(shift));
     if (!saved) return false;
     playSound("shift");
     if (isFirstShift) celebrate("shift");
@@ -34,17 +34,17 @@ export default function WorkLog() {
     return true;
   }
 
-  function togglePaid(shift) {
+  async function togglePaid(shift) {
     const paid = !shift.paid;
-    if (setShiftPaid(shift.id, paid) && paid) {
+    if (await setShiftPaid(shift.id, paid) && paid) {
       playSound("paid");
       celebrate("paid");
     }
   }
 
-  function confirmDelete(shift) {
+  async function confirmDelete(shift) {
     if (!window.confirm(`Delete the ${shift.shiftType} shift on ${formatShiftDate(shift.date)}? This cannot be undone.`)) return;
-    deleteShift(shift.id);
+    await deleteShift(shift.id);
   }
 
   const orderedShifts = [...shifts].sort((a, b) => b.date.localeCompare(a.date));

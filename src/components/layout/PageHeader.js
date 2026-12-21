@@ -4,7 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { Bell, CalendarDays, Menu } from "lucide-react";
 import { forwardRef, useEffect, useRef, useState } from "react";
-import { usePaceData } from "@/components/data/PaceDataProvider";
+import { useShifts } from "@/lib/hooks/useShifts";
+import { useSavingsGoals } from "@/lib/hooks/useSavingsGoals";
+import { usePreferences } from "@/lib/hooks/usePreferences";
 import { getNextPayday } from "@/lib/dashboard-data";
 
 const IconButton = forwardRef(function IconButton({ label, children, onClick, ...props }, ref) {
@@ -12,7 +14,9 @@ const IconButton = forwardRef(function IconButton({ label, children, onClick, ..
 });
 
 function NotificationButton() {
-  const { shifts, nextPayday, savingsGoals } = usePaceData();
+  const { shifts } = useShifts();
+  const { savingsGoals } = useSavingsGoals();
+  const { nextPayday } = usePreferences();
   const [open, setOpen] = useState(false);
   const [today, setToday] = useState(null);
   const root = useRef(null);

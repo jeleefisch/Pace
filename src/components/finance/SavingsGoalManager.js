@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Pencil, PiggyBank, Plus, Smartphone, Trash2 } from "lucide-react";
-import { usePaceData } from "@/components/data/PaceDataProvider";
+import { useSavingsGoals } from "@/lib/hooks/useSavingsGoals";
 import { formatMoney, formatShiftDate } from "@/lib/dashboard-data";
 import { calculateSavingsTotals, roundMoney } from "@/lib/pace-calculations.mjs";
 import Badge from "@/components/ui/Badge";
@@ -60,7 +60,7 @@ function GoalCard({ goal, onEdit, onDelete, onAddTransaction, onEditTransaction,
 }
 
 export default function SavingsGoalManager({ iphoneOnly = false }) {
-  const { savingsGoals, saveSavingsGoal, deleteSavingsGoal, storageStatus, playSound, celebrate } = usePaceData();
+  const { savingsGoals, saveSavingsGoal, deleteSavingsGoal, storageStatus, playSound, celebrate } = useSavingsGoals();
   const [goalDialogOpen, setGoalDialogOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState(null);
   const [transactionDetails, setTransactionDetails] = useState(null);
@@ -71,10 +71,10 @@ export default function SavingsGoalManager({ iphoneOnly = false }) {
   const goalTotal = totals.saved;
   const targetTotal = totals.target;
 
-  function saveGoal(goal) {
+  async function saveGoal(goal) {
     const previous = savingsGoals.find((item) => item.id === goal.id);
     const crossedTarget = previous && getGoalBalance(previous) < previous.target && getGoalBalance(goal) >= goal.target;
-    const accepted = saveSavingsGoal(goal);
+    const accepted = await saveSavingsGoal(goal);
     if (accepted) {
       if (crossedTarget) { playSound("goal"); celebrate("goal"); }
       setGoalDialogOpen(false);
@@ -82,7 +82,7 @@ export default function SavingsGoalManager({ iphoneOnly = false }) {
     return accepted;
   }
 
-  function saveTransaction(transaction) {
+  async function saveTransaction(transaction) {
     if (!selectedGoal) return false;
     const nextGoal = {
       ...selectedGoal,
@@ -91,7 +91,7 @@ export default function SavingsGoalManager({ iphoneOnly = false }) {
         : [transaction, ...selectedGoal.transactions],
     };
     const wasBelowTarget = getGoalBalance(selectedGoal) < selectedGoal.target;
-    const accepted = saveSavingsGoal(nextGoal);
+    const accepted = await saveSavingsGoal(nextGoal);
     if (accepted) {
       playSound("transaction");
       if (wasBelowTarget && getGoalBalance(nextGoal) >= nextGoal.target) { playSound("goal"); celebrate("goal"); }
@@ -100,16 +100,16 @@ export default function SavingsGoalManager({ iphoneOnly = false }) {
     return accepted;
   }
 
-  function confirmDeleteGoal(goal) {
+  async function confirmDeleteGoal(goal) {
     if (!window.confirm(`Delete the “${goal.name}” savings goal and its activity?`)) return;
-    deleteSavingsGoal(goal.id);
+    await deleteSavingsGoal(goal.id);
     setMessage("");
   }
 
-  function confirmDeleteTransaction(goal, transaction) {
+  async function confirmDeleteTransaction(goal, transaction) {
     if (!window.confirm(`Delete this ${transaction.type} from ${formatShiftDate(transaction.date)}?`)) return;
     const updated = { ...goal, transactions: goal.transactions.filter((item) => item.id !== transaction.id) };
-    if (!saveSavingsGoal(updated)) setMessage("That entry cannot be deleted because it would make this goal balance negative.");
+    if (!await saveSavingsGoal(updated)) setMessage("That entry cannot be deleted because it would make this goal balance negative.");
     else setMessage("");
   }
 

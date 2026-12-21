@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Database, Download, FileUp } from "lucide-react";
 import { usePaceData } from "@/components/data/PaceDataProvider";
+import { useStorageStatus } from "@/lib/hooks/useStorageStatus";
 import { getDeviceDateKey } from "@/lib/dashboard-data";
 import { DEFAULT_PACE_DATA, PACE_STORAGE_VERSION, parsePaceBackup, readPaceData, readRawPaceData } from "@/lib/pace-storage";
 import Card from "@/components/ui/Card";
@@ -17,7 +18,8 @@ function downloadText(name, text) {
 }
 
 export default function DataSettings() {
-  const { storageStatus, storageReason, importPaceData, shifts, nextPayday, pondoTransactions, savingsGoals, thirteenthMonthPriorPay, thirteenthMonthPriorPayYear, preferences } = usePaceData();
+  const { storageStatus, storageReason } = useStorageStatus();
+  const { importPaceData, shifts, nextPayday, pondoTransactions, savingsGoals, thirteenthMonthPriorPay, thirteenthMonthPriorPayYear, preferences } = usePaceData();
   const fileInput = useRef(null);
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(null);
@@ -72,7 +74,7 @@ export default function DataSettings() {
     }
   }
 
-  function replaceBackup() {
+  async function replaceBackup() {
     const raw = readRawPaceData();
     if (raw.status === "unavailable") {
       setMessage("Backup not imported: browser storage is unavailable, so Pace cannot confirm or replace the current data safely.");
@@ -81,7 +83,7 @@ export default function DataSettings() {
     if (raw.status === "ready") downloadText("pace-raw-safety-" + getDeviceDateKey() + ".json", raw.raw);
     const confirmed = window.confirm("This will REPLACE all current Pace data, including shifts, payday, Pondo, savings goals, and preferences. A raw safety copy has been downloaded when current data was available. Continue?");
     if (!confirmed) return;
-    if (!importPaceData(pending)) {
+    if (!await importPaceData(pending)) {
       setMessage("Backup not imported: Pace could not write the validated data. Existing data was left unchanged.");
       return;
     }

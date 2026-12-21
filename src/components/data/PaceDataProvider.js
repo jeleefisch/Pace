@@ -1,214 +1,147 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { readPaceData, replacePaceData, writePaceData } from "@/lib/pace-storage";
+import { createContext, useContext, useEffect, useMemo, useReducer } from "react";
+import { paceRepository } from "@/lib/pace-repository";
+import { initialPaceState, paceReducer } from "@/lib/pace-reducer.mjs";
 import { playPaceSound } from "@/lib/pace-effects";
 import { roundMoney } from "@/lib/pace-calculations.mjs";
 import { formatDateKey, parseLocalDate } from "@/lib/dashboard-data";
 
 const PaceDataContext = createContext(null);
-const signedPondoAmount = (item) => item.type === "in" ? item.amount : -item.amount;
-const savingsGoalBalance = (goal) => roundMoney(goal.transactions.reduce(
-  (balance, item) => balance + (item.type === "contribution" ? item.amount : -item.amount),
-  0,
-));
+const unavailableStatuses = ["corrupt", "unavailable", "loading"];
+
+function getPersistentData(state) {
+  return {
+    shifts: state.shifts,
+    nextPayday: state.nextPayday,
+    pondoTransactions: state.pondoTransactions,
+    savingsGoals: state.savingsGoals,
+    thirteenthMonthPriorPay: state.thirteenthMonthPriorPay,
+    thirteenthMonthPriorPayYear: state.thirteenthMonthPriorPayYear,
+    preferences: state.preferences,
+  };
+}
 
 export function PaceDataProvider({ children }) {
-  const [shifts, setShifts] = useState([]);
-  const [nextPayday, setNextPayday] = useState("");
-  const [pondoTransactions, setPondoTransactions] = useState([]);
-  const [savingsGoals, setSavingsGoals] = useState([]);
-  const [thirteenthMonthPriorPay, setThirteenthMonthPriorPay] = useState(0);
-  const [thirteenthMonthPriorPayYear, setThirteenthMonthPriorPayYear] = useState(null);
-  const [storageStatus, setStorageStatus] = useState("loading");
-  const [storageReason, setStorageReason] = useState("");
-  const [preferences, setPreferences] = useState({ soundEffects: true, celebrations: true, animations: true });
-  const [celebrationEvent, setCelebrationEvent] = useState(null);
+  const [state, dispatch] = useReducer(paceReducer, initialPaceState);
 
   useEffect(() => {
-    const saved = readPaceData();
-    if (saved.status === "ready") {
-      // Ignore only the generated Figma demo rows from an earlier app version.
-      // Keep all user-created records intact during migration.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setShifts(saved.shifts.filter((shift) => !shift.id.startsWith("sample-")));
-      setNextPayday(saved.nextPayday);
-      setPondoTransactions(saved.pondoTransactions);
-      setSavingsGoals(saved.savingsGoals);
-      setThirteenthMonthPriorPay(saved.thirteenthMonthPriorPay);
-      setThirteenthMonthPriorPayYear(saved.thirteenthMonthPriorPayYear);
-      setPreferences(saved.preferences);
-      setStorageStatus("ready");
-      setStorageReason("");
-      return;
-    }
-    if (saved.status === "missing") {
-      setShifts([]);
-      setNextPayday("");
-      setPondoTransactions([]);
-      setSavingsGoals([]);
-      setThirteenthMonthPriorPay(0);
-      setThirteenthMonthPriorPayYear(null);
-      setStorageStatus("missing");
-      setStorageReason("");
-      return;
-    }
-    setStorageStatus(saved.status);
-    setStorageReason(saved.reason ?? "");
+    let active = true;
+    paceRepository.load().then((result) => {
+      if (!active) return;
+      if (!result.ok) {
+        dispatch({ type: "load/complete", data: {}, status: result.status ?? "unavailable", reason: result.reason });
+        return;
+      }
+
+      const saved = result.data;
+      const data = saved.status === "ready"
+        ? { ...saved, shifts: saved.shifts.filter((shift) => !shift.id.startsWith("sample-")) }
+        : saved;
+      dispatch({ type: "load/complete", data, status: saved.status });
+    });
+    return () => { active = false; };
   }, []);
 
   const value = useMemo(() => {
-    function persist(nextShifts, nextDate, nextPondo = pondoTransactions, nextGoals = savingsGoals, nextPrior = thirteenthMonthPriorPay, nextPriorYear = thirteenthMonthPriorPayYear, nextPreferences = preferences) {
-      if (storageStatus === "corrupt" || storageStatus === "unavailable" || storageStatus === "loading") return false;
-      if (!writePaceData({ shifts: nextShifts, nextPayday: nextDate, pondoTransactions: nextPondo, savingsGoals: nextGoals, thirteenthMonthPriorPay: nextPrior, thirteenthMonthPriorPayYear: nextPriorYear, preferences: nextPreferences })) {
-        setStorageStatus("unavailable");
-        setStorageReason("write-blocked");
+    async function persist(action) {
+      if (unavailableStatuses.includes(state.storageStatus)) return false;
+      const nextState = paceReducer(state, action);
+      if (nextState === state) return false;
+
+      const result = await paceRepository.save(getPersistentData(nextState));
+      if (!result.ok) {
+        dispatch({ type: "storage/status", status: "unavailable", reason: result.reason });
         return false;
       }
-      setStorageStatus("ready");
-      setStorageReason("");
+
+      dispatch(action);
+      dispatch({ type: "storage/status", status: "ready" });
       return true;
     }
 
     return {
-      shifts,
-      nextPayday,
-      storageStatus,
-      storageReason,
-      preferences,
+      shifts: state.shifts,
+      nextPayday: state.nextPayday,
+      storageStatus: state.storageStatus,
+      storageReason: state.storageReason,
+      preferences: state.preferences,
       playSound(kind) {
-        playPaceSound(preferences.soundEffects, kind);
+        playPaceSound(state.preferences.soundEffects, kind);
       },
       celebrate(kind) {
-        if (!preferences.celebrations || (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)) return;
-        setCelebrationEvent({ id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, kind });
+        if (!state.preferences.celebrations || (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)) return;
+        dispatch({
+          type: "celebration/set",
+          event: { id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, kind },
+        });
       },
       clearCelebration(id) {
-        setCelebrationEvent((current) => current?.id === id ? null : current);
+        dispatch({ type: "celebration/clear", id });
       },
-      celebrationEvent,
-      savePreferences(nextPreferences) {
-        if (!nextPreferences || typeof nextPreferences.soundEffects !== "boolean" || typeof nextPreferences.celebrations !== "boolean" || typeof nextPreferences.animations !== "boolean") return false;
-        if (!persist(shifts, nextPayday, pondoTransactions, savingsGoals, thirteenthMonthPriorPay, thirteenthMonthPriorPayYear, nextPreferences)) return false;
-        setPreferences(nextPreferences);
+      celebrationEvent: state.celebrationEvent,
+      async savePreferences(preferences) {
+        return persist({ type: "preferences/save", preferences });
+      },
+      async importPaceData(data) {
+        const action = { type: "import/replace", data };
+        if (paceReducer(state, action) === state) return false;
+        const result = await paceRepository.importBackup(data);
+        if (!result.ok) return false;
+        dispatch(action);
         return true;
       },
-      importPaceData(data) {
-        if (!replacePaceData(data)) return false;
-        setShifts(data.shifts);
-        setNextPayday(data.nextPayday);
-        setPondoTransactions(data.pondoTransactions);
-        setSavingsGoals(data.savingsGoals);
-        setThirteenthMonthPriorPay(data.thirteenthMonthPriorPay);
-        setThirteenthMonthPriorPayYear(data.thirteenthMonthPriorPayYear);
-        setPreferences(data.preferences);
-        setStorageStatus("ready");
-        setStorageReason("");
-        return true;
+      async addShift(shift) {
+        return persist({ type: "shifts/add", shift });
       },
-      addShift(shift) {
-        const nextShifts = [shift, ...shifts];
-        if (!persist(nextShifts, nextPayday)) return false;
-        setShifts(nextShifts);
-        return true;
+      async updateShift(shift) {
+        return persist({ type: "shifts/update", shift });
       },
-      updateShift(updatedShift) {
-        const nextShifts = shifts.map((shift) => shift.id === updatedShift.id ? updatedShift : shift);
-        if (!persist(nextShifts, nextPayday)) return false;
-        setShifts(nextShifts);
-        return true;
+      async deleteShift(id) {
+        return persist({ type: "shifts/delete", id });
       },
-      deleteShift(id) {
-        const nextShifts = shifts.filter((shift) => shift.id !== id);
-        if (!persist(nextShifts, nextPayday)) return false;
-        setShifts(nextShifts);
-        return true;
+      async setShiftPaid(id, paid) {
+        return persist({ type: "shifts/set-paid", id, paid });
       },
-      setShiftPaid(id, paid) {
-        const nextShifts = shifts.map((shift) => shift.id === id ? { ...shift, paid } : shift);
-        if (!persist(nextShifts, nextPayday)) return false;
-        setShifts(nextShifts);
-        return true;
+      async saveNextPayday(value) {
+        if (typeof value !== "string" ||
+          (value !== "" && (!/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+            Number.isNaN(parseLocalDate(value).getTime()) ||
+            formatDateKey(parseLocalDate(value)) !== value))) return false;
+        return persist({ type: "payday/save", value });
       },
-      saveNextPayday(value) {
-        if (typeof value !== "string" || (value !== "" && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(parseLocalDate(value).getTime()) || formatDateKey(parseLocalDate(value)) !== value))) return false;
-        if (!persist(shifts, value)) return false;
-        setNextPayday(value);
-        return true;
+      pondoTransactions: state.pondoTransactions,
+      pondoBalance: roundMoney(state.pondoTransactions.reduce(
+        (balance, item) => balance + (item.type === "in" ? item.amount : -item.amount),
+        0,
+      )),
+      async upsertPondoTransaction(item) {
+        return persist({ type: "pondo/upsert", item });
       },
-      pondoTransactions,
-      pondoBalance: roundMoney(pondoTransactions.reduce((balance, item) => balance + signedPondoAmount(item), 0)),
-      upsertPondoTransaction(item) {
-        if (!Number.isFinite(item.amount) || item.amount > 100_000_000 || !["in", "out"].includes(item.type)) return false;
-        item = { ...item, amount: roundMoney(item.amount) };
-        if (item.amount <= 0) return false;
-        const previous = pondoTransactions.find((transaction) => transaction.id === item.id);
-        const baseBalance = pondoTransactions
-          .filter((transaction) => transaction.id !== item.id)
-          .reduce((balance, transaction) => balance + signedPondoAmount(transaction), 0);
-        const roundedBaseBalance = roundMoney(baseBalance);
-        const nextBalance = roundMoney(roundedBaseBalance + signedPondoAmount(item));
-        if (nextBalance < 0) return false;
-        const nextItems = previous
-          ? pondoTransactions.map((transaction) => transaction.id === item.id ? item : transaction)
-          : [item, ...pondoTransactions];
-        if (!persist(shifts, nextPayday, nextItems)) return false;
-        setPondoTransactions(nextItems);
-        return true;
+      async deletePondoTransaction(id) {
+        if (!state.pondoTransactions.some((item) => item.id === id)) return true;
+        return persist({ type: "pondo/delete", id });
       },
-      deletePondoTransaction(id) {
-        const removed = pondoTransactions.find((transaction) => transaction.id === id);
-        if (!removed) return true;
-        const nextItems = pondoTransactions.filter((transaction) => transaction.id !== id);
-        const nextBalance = nextItems.reduce((balance, item) => balance + signedPondoAmount(item), 0);
-        if (nextBalance < 0) return false;
-        if (!persist(shifts, nextPayday, nextItems)) return false;
-        setPondoTransactions(nextItems);
-        return true;
+      savingsGoals: state.savingsGoals,
+      async saveSavingsGoal(goal) {
+        return persist({ type: "savings-goals/save", goal });
       },
-      savingsGoals,
-      saveSavingsGoal(goal) {
-        if (!goal || typeof goal.name !== "string" || !Array.isArray(goal.transactions)) return false;
-        goal = {
-          ...goal,
-          name: goal.name.trim(),
-          target: roundMoney(goal.target),
-          transactions: goal.transactions.map((item) => ({ ...item, amount: roundMoney(item.amount) })),
-        };
-        if (!goal.name || goal.name.length > 80 || !Number.isFinite(goal.target) || goal.target <= 0 || goal.target > 100_000_000 ||
-          goal.transactions.some((item) => !Number.isFinite(item.amount) || item.amount <= 0 || item.amount > 100_000_000) ||
-          savingsGoalBalance(goal) < 0) return false;
-        if (goal.kind === "iphone" && savingsGoals.some((item) => item.kind === "iphone" && item.id !== goal.id)) return false;
-        const exists = savingsGoals.some((item) => item.id === goal.id);
-        const nextGoals = exists ? savingsGoals.map((item) => item.id === goal.id ? goal : item) : [...savingsGoals, goal];
-        if (!persist(shifts, nextPayday, pondoTransactions, nextGoals)) return false;
-        setSavingsGoals(nextGoals);
-        return true;
+      async deleteSavingsGoal(id) {
+        return persist({ type: "savings-goals/delete", id });
       },
-      deleteSavingsGoal(id) {
-        const nextGoals = savingsGoals.filter((goal) => goal.id !== id);
-        if (!persist(shifts, nextPayday, pondoTransactions, nextGoals)) return false;
-        setSavingsGoals(nextGoals);
-        return true;
+      async saveThirteenthMonthPriorPay(amount, year) {
+        return persist({ type: "thirteenth-month/save", amount, year });
       },
-      saveThirteenthMonthPriorPay(amount, year) {
-        if (!Number.isFinite(amount) || amount < 0 || amount > 100_000_000 || !Number.isInteger(year)) return false;
-        amount = roundMoney(amount);
-        if (!persist(shifts, nextPayday, pondoTransactions, savingsGoals, amount, year)) return false;
-        setThirteenthMonthPriorPay(amount);
-        setThirteenthMonthPriorPayYear(year);
-        return true;
-      },
-      thirteenthMonthPriorPay,
-      thirteenthMonthPriorPayYear,
+      thirteenthMonthPriorPay: state.thirteenthMonthPriorPay,
+      thirteenthMonthPriorPayYear: state.thirteenthMonthPriorPayYear,
     };
-  }, [celebrationEvent, nextPayday, pondoTransactions, preferences, savingsGoals, shifts, storageReason, storageStatus, thirteenthMonthPriorPay, thirteenthMonthPriorPayYear]);
+  }, [state]);
 
   useEffect(() => {
     if (typeof document === "undefined") return;
-    if (preferences.animations) delete document.documentElement.dataset.paceAnimations;
+    if (state.preferences.animations) delete document.documentElement.dataset.paceAnimations;
     else document.documentElement.dataset.paceAnimations = "off";
-  }, [preferences.animations]);
+  }, [state.preferences.animations]);
 
   return <PaceDataContext.Provider value={value}>{children}</PaceDataContext.Provider>;
 }
