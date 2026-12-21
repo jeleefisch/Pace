@@ -2,6 +2,7 @@ import {
   ChartNoAxesCombined,
   ClipboardList,
   Gift,
+  CalendarDays,
   PiggyBank,
   Settings,
   Smartphone,
@@ -15,7 +16,10 @@ export const navigationItems = [
     label: "Pondo",
     href: "/payroll",
     icon: Wallet,
-    children: [{ label: "13th Month", href: "/thirteenth-month", icon: Gift }],
+    children: [
+      { label: "Pay Periods", href: "/payroll-periods", icon: CalendarDays },
+      { label: "13th Month", href: "/thirteenth-month", icon: Gift },
+    ],
   },
   {
     label: "Savings",
@@ -32,6 +36,7 @@ export const pageDescriptions = {
   "/": "Here’s a little overview of your money and work.",
   "/work-log": "Keep track of your hours and the shifts you’ve completed.",
   "/payroll": "An overview of your Pondo balance and transaction history.",
+  "/payroll-periods": "Track scheduled pay periods, payments, and outstanding amounts.",
   "/thirteenth-month": "Estimate your 13th month pay for this calendar year.",
   "/savings": "Follow your progress toward your savings goals.",
   "/installments": "Track your iPhone savings goal and contributions.",

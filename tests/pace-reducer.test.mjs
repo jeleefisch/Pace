@@ -126,6 +126,7 @@ test("import replacement and celebration actions are immutable", () => {
       amount: 600,
       paid: false,
     }],
+    payrollPeriods: [],
     nextPayday: "",
     pondoTransactions: [{ id: "fund", type: "in", amount: 50 }],
     savingsGoals: [makeGoal("standard")],

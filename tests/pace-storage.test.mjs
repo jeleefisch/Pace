@@ -128,11 +128,12 @@ test("a failed storage write reports failure", () => {
   assert.equal(storage.writes, 1);
 });
 
-test("read applies an injected v0-to-v1 migration to a copy without writing", () => {
+test("read applies injected v0-to-v2 migrations to a copy without writing", () => {
   const versionZeroData = { ...validData, version: 0 };
   const storage = createStorage(JSON.stringify(versionZeroData));
   const migrations = {
     0: (data) => ({ ...data, version: 1 }),
+    1: (data) => ({ ...data, version: 2, payrollPeriods: data.payrollPeriods ?? [] }),
   };
 
   assert.deepEqual(readPaceData({ storage, migrations }), { status: "ready", ...validData });

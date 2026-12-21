@@ -14,7 +14,7 @@ const IconButton = forwardRef(function IconButton({ label, children, onClick, ..
 });
 
 function NotificationButton() {
-  const { shifts } = useShifts();
+  const { shifts, payrollPeriods } = useShifts();
   const { savingsGoals } = useSavingsGoals();
   const { nextPayday } = usePreferences();
   const [open, setOpen] = useState(false);
@@ -35,7 +35,7 @@ function NotificationButton() {
   const items = [];
   if (!nextPayday) items.push({ id: "payday", text: "Set your payday", detail: "Choose a date in Settings." });
   else if (daysToPayday >= 0 && daysToPayday <= 3) items.push({ id: "payday", text: daysToPayday === 0 ? "Payday is today" : `Payday in ${daysToPayday} ${daysToPayday === 1 ? "day" : "days"}`, detail: "Your next scheduled payday." });
-  if (unpaid) items.push({ id: "unpaid", text: `${unpaid} unpaid ${unpaid === 1 ? "shift" : "shifts"}`, detail: "Your payout estimate includes all unpaid shifts." });
+  if (unpaid) items.push({ id: "unpaid", text: `${unpaid} unpaid ${unpaid === 1 ? "shift" : "shifts"}`, detail: payrollPeriods.some((period) => period.payments.length) ? "Your estimate applies payments and deductions recorded for payroll periods." : "Your payout estimate includes all unpaid shifts." });
   closeGoals.forEach((goal) => items.push({ id: goal.id, text: `${goal.name} is close to its target`, detail: "You’re at least 90% of the way there." }));
 
   useEffect(() => {

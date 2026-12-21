@@ -1,17 +1,20 @@
 /*
- * Schema: version, shifts, nextPayday, pondoTransactions, savingsGoals,
- * thirteenthMonthPriorPay/year, and preferences (soundEffects, celebrations,
- * animations). Loads never write; invalid or newer stored data is preserved.
+ * Schema: version, shifts, payrollPeriods, nextPayday, pondoTransactions,
+ * savingsGoals, thirteenthMonthPriorPay/year, and preferences. Periods own
+ * payment history but never create Pondo or savings entries. Loads never write;
+ * invalid or newer stored data is preserved rather than overwritten.
  */
 import { SHIFT_HOURS } from "../config/pay-rates.js";
+import { validatePayrollPeriods } from "./payroll-periods.mjs";
 
 export const PACE_STORAGE_KEY = "pace-local-data-v1";
-export const CURRENT_VERSION = 1;
+export const CURRENT_VERSION = 2;
 export const PACE_STORAGE_VERSION = CURRENT_VERSION;
 
 export const DEFAULT_PACE_DATA = {
   version: CURRENT_VERSION,
   shifts: [],
+  payrollPeriods: [],
   nextPayday: "",
   pondoTransactions: [],
   savingsGoals: [],
@@ -21,7 +24,7 @@ export const DEFAULT_PACE_DATA = {
 };
 
 const MIGRATIONS = Object.freeze({
-  // 0: (data) => ({ ...data, version: 1 }),
+  1: (data) => ({ ...data, version: 2, payrollPeriods: data.payrollPeriods ?? [] }),
 });
 
 function isPlainObject(value) {
@@ -57,6 +60,7 @@ export function validatePaceData(data) {
   if (
     !Number.isInteger(data.version) || data.version < 1 || data.version > CURRENT_VERSION ||
     !Array.isArray(data.shifts) ||
+    new Set(data.shifts.map((shift) => shift?.id)).size !== data.shifts.length ||
     data.shifts.some((shift) =>
       !shift || typeof shift !== "object" || Array.isArray(shift) ||
       typeof shift.id !== "string" || !shift.id.trim() || !isDateKey(shift.date) ||
@@ -67,6 +71,7 @@ export function validatePaceData(data) {
       (shift.overtimeHours != null && (!Number.isFinite(shift.overtimeHours) || shift.overtimeHours < 0 || shift.overtimeHours > 24 || (shift.shiftType === "night" && shift.overtimeHours !== 0))) ||
       (shift.appliedOvertimeRate != null && (!Number.isFinite(shift.appliedOvertimeRate) || shift.appliedOvertimeRate < 0 || shift.shiftType === "night" && shift.appliedOvertimeRate !== 0)),
     ) ||
+    !validatePayrollPeriods(data.payrollPeriods, data.shifts) ||
     typeof data.nextPayday !== "string" || (data.nextPayday !== "" && !isDateKey(data.nextPayday)) ||
     !Array.isArray(data.pondoTransactions) ||
     data.pondoTransactions.some((item) =>
@@ -117,7 +122,9 @@ export function parsePaceBackup(value) {
   if (!isPlainObject(value)) return { ok: false, reason: "The backup must contain a JSON object." };
   if (!Number.isInteger(value.version)) return { ok: false, reason: "The backup is missing a valid version number." };
   if (value.version > CURRENT_VERSION) return { ok: false, reason: "This backup was created by a newer Pace version." };
-  const normalized = normalizePaceData(value);
+  const migrated = value.version < CURRENT_VERSION ? migratePaceData(value) : value;
+  if (!migrated) return { ok: false, reason: "This backup uses an unsupported older Pace version." };
+  const normalized = normalizePaceData(migrated);
   if (!normalized) return { ok: false, reason: "The backup contains invalid fields, entries, or a negative balance." };
   return { ok: true, data: normalized };
 }

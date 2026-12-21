@@ -6,6 +6,7 @@ import { initialPaceState, paceReducer } from "@/lib/pace-reducer.mjs";
 import { playPaceSound } from "@/lib/pace-effects";
 import { roundMoney } from "@/lib/pace-calculations.mjs";
 import { formatDateKey, parseLocalDate } from "@/lib/dashboard-data";
+import { parsePaceBackup } from "@/lib/pace-storage";
 
 const PaceDataContext = createContext(null);
 const unavailableStatuses = ["corrupt", "unavailable", "loading"];
@@ -13,6 +14,7 @@ const unavailableStatuses = ["corrupt", "unavailable", "loading"];
 function getPersistentData(state) {
   return {
     shifts: state.shifts,
+    payrollPeriods: state.payrollPeriods,
     nextPayday: state.nextPayday,
     pondoTransactions: state.pondoTransactions,
     savingsGoals: state.savingsGoals,
@@ -62,6 +64,7 @@ export function PaceDataProvider({ children }) {
 
     return {
       shifts: state.shifts,
+      payrollPeriods: state.payrollPeriods,
       nextPayday: state.nextPayday,
       storageStatus: state.storageStatus,
       storageReason: state.storageReason,
@@ -84,9 +87,11 @@ export function PaceDataProvider({ children }) {
         return persist({ type: "preferences/save", preferences });
       },
       async importPaceData(data) {
-        const action = { type: "import/replace", data };
+        const parsed = parsePaceBackup(data);
+        if (!parsed.ok) return false;
+        const action = { type: "import/replace", data: parsed.data };
         if (paceReducer(state, action) === state) return false;
-        const result = await paceRepository.importBackup(data);
+        const result = await paceRepository.importBackup(parsed.data);
         if (!result.ok) return false;
         dispatch(action);
         return true;
@@ -99,6 +104,27 @@ export function PaceDataProvider({ children }) {
       },
       async deleteShift(id) {
         return persist({ type: "shifts/delete", id });
+      },
+      async createPayrollPeriod(period) {
+        return persist({ type: "payroll-periods/create", period });
+      },
+      async updatePayrollPeriod(period) {
+        return persist({ type: "payroll-periods/update", period });
+      },
+      async deletePayrollPeriod(id) {
+        return persist({ type: "payroll-periods/delete", id });
+      },
+      async addShiftToPayrollPeriod(periodId, shiftId) {
+        return persist({ type: "payroll-periods/add-shift", periodId, shiftId });
+      },
+      async removeShiftFromPayrollPeriod(periodId, shiftId) {
+        return persist({ type: "payroll-periods/remove-shift", periodId, shiftId });
+      },
+      async addPayrollPayment(periodId, payment) {
+        return persist({ type: "payroll-periods/payment-add", periodId, payment });
+      },
+      async undoPayrollPayment(periodId, paymentId) {
+        return persist({ type: "payroll-periods/payment-delete", periodId, paymentId });
       },
       async setShiftPaid(id, paid) {
         return persist({ type: "shifts/set-paid", id, paid });

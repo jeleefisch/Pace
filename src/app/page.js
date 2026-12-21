@@ -139,7 +139,7 @@ function PayoutCard({ amount, date, hasPayday }) {
     <section className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-panel border border-[#5f5085] bg-[linear-gradient(130deg,#392d54_4%,#514170_62%,#4b557d_100%)] p-5 text-white shadow-panel transition-[translate,box-shadow] duration-200 ease-pace [@media(hover:hover)]:hover:-translate-y-px [@media(hover:hover)]:hover:shadow-[0_8px_24px_#32234324] sm:p-6">
       <OrbitArt className="absolute -right-9 -bottom-12 -z-10 w-[min(104%,20rem)] text-[#c7b9ec]/35 lg:-right-12 lg:w-[min(120%,22rem)]" />
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-extrabold">Unpaid shifts total</h2>
+        <h2 className="text-sm font-extrabold">Outstanding payout estimate</h2>
         <span className="grid size-9 place-items-center rounded-full border border-white/30 bg-white/10">
           <CalendarDays aria-hidden="true" size={17} />
         </span>
@@ -297,7 +297,7 @@ function ProgressNote() {
 }
 
 function DashboardContent() {
-  const { shifts, storageStatus, addShift, playSound, celebrate } = useShifts();
+  const { shifts, payrollPeriods, storageStatus, addShift, playSound, celebrate } = useShifts();
   const { savingsGoals } = useSavingsGoals();
   const { nextPayday } = usePreferences();
   const [today, setToday] = useState(null);
@@ -308,7 +308,7 @@ function DashboardContent() {
     setToday(new Date());
   }, []);
   if (!today) return <DashboardLoading />;
-  const dashboard = deriveDashboardData(shifts, today);
+  const dashboard = deriveDashboardData(shifts, today, payrollPeriods);
   const payoutDate = getNextPayday(nextPayday, today);
 
   return (

@@ -1,4 +1,5 @@
 import { PAY_RATES } from "../config/pay-rates.js";
+import { fromCentavos, getPayrollPeriodFinancials, toCentavos } from "./payroll-periods.mjs";
 
 export function roundMoney(amount) {
   if (!Number.isFinite(amount)) return 0;
@@ -27,9 +28,25 @@ export function calculateShiftPayBreakdown(shiftType, overtimeHours, rates) {
   };
 }
 
-export function calculatePayoutEstimate(shifts) {
-  // The payout estimate has no assumed pay-period cutoff: sum every unpaid shift.
-  return roundMoney(shifts.filter((shift) => !shift.paid).reduce((sum, shift) => sum + shift.amount, 0));
+export function calculatePayoutEstimate(shifts, payrollPeriods = []) {
+  let unpaidCentavos = shifts.reduce((total, shift) =>
+    total + (!shift.paid && Number.isFinite(shift.amount) ? toCentavos(shift.amount) : 0), 0);
+  const shiftsById = new Map(shifts.map((shift) => [shift.id, shift]));
+
+  for (const period of payrollPeriods) {
+    const financials = getPayrollPeriodFinancials(period, shifts);
+    if (financials.status !== "partly-received") continue;
+    const unpaidPeriodCentavos = period.shiftIds.reduce((total, id) => {
+      const shift = shiftsById.get(id);
+      return total + (shift && !shift.paid ? toCentavos(shift.amount) : 0);
+    }, 0);
+    unpaidCentavos -= Math.min(
+      unpaidPeriodCentavos,
+      financials.receivedCentavos + financials.deductionsCentavos,
+    );
+  }
+  // Keep the all-unpaid-shifts estimate, but subtract credits already applied to partly received periods.
+  return fromCentavos(Math.max(0, unpaidCentavos));
 }
 
 export function sumShiftEarnings(shifts) {

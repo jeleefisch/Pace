@@ -35,7 +35,7 @@ function niceChartInterval(total) {
   return Number.isFinite(interval) && interval > 0 ? interval : 1000;
 }
 
-export function deriveDashboardData(shifts, today) {
+export function deriveDashboardData(shifts, today, payrollPeriods = []) {
   const todayKey = dateKey(today);
   const monthPrefix = todayKey.slice(0, 7);
   const monthShifts = shifts.filter(
@@ -59,7 +59,7 @@ export function deriveDashboardData(shifts, today) {
   const monthlyEarnings = sumShiftEarnings(monthShifts);
   return {
     monthlyEarnings,
-    pendingSalary: calculatePayoutEstimate(shifts),
+    pendingSalary: calculatePayoutEstimate(shifts, payrollPeriods),
     pendingShiftCount: pendingShifts.length,
     receivedSalary: sumShiftEarnings(receivedShifts),
     totalShiftCount: shifts.length,

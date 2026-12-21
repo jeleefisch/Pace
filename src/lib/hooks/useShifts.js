@@ -6,6 +6,7 @@ export function useShifts() {
   const pace = usePaceData();
   return {
     shifts: pace.shifts,
+    payrollPeriods: pace.payrollPeriods,
     storageStatus: pace.storageStatus,
     addShift: pace.addShift,
     updateShift: pace.updateShift,

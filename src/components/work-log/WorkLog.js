@@ -7,13 +7,14 @@ import { SHIFT_HOURS } from "@/config/pay-rates";
 import { formatMoney, formatShiftDate, formatShiftWeekday } from "@/lib/dashboard-data";
 import { sumShiftEarnings } from "@/lib/pace-calculations.mjs";
 import { filterWorkLogShifts, getShiftRowWarnings, restoreDeletedShift } from "@/lib/work-log.mjs";
+import { getPayrollPeriodForShift, hasPayrollPayments } from "@/lib/payroll-periods.mjs";
 import Badge from "@/components/ui/Badge";
 import Card from "@/components/ui/Card";
 import ShiftDialog from "@/components/work-log/ShiftDialog";
 import EmptyStatePanel from "@/components/ui/EmptyStatePanel";
 
 export default function WorkLog() {
-  const { shifts, storageStatus, addShift, updateShift, deleteShift, setShiftPaid, playSound, celebrate } = useShifts();
+  const { shifts, payrollPeriods, storageStatus, addShift, updateShift, deleteShift, setShiftPaid, playSound, celebrate } = useShifts();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingShift, setEditingShift] = useState(null);
   const [currentMonth, setCurrentMonth] = useState("");
@@ -49,6 +50,11 @@ export default function WorkLog() {
   }
 
   function openEdit(shift) {
+    const period = getPayrollPeriodForShift(payrollPeriods, shift.id);
+    if (hasPayrollPayments(period)) {
+      setSaveError("This shift belongs to a payroll period with payments. Undo those payments before editing it.");
+      return;
+    }
     setEditingShift(shift);
     setDialogOpen(true);
   }
@@ -64,6 +70,10 @@ export default function WorkLog() {
   }
 
   async function togglePaid(shift) {
+    if (getPayrollPeriodForShift(payrollPeriods, shift.id)) {
+      setSaveError("This shift is assigned to a payroll period. Remove it from the period before changing its Paid status.");
+      return;
+    }
     const paid = !shift.paid;
     if (await setShiftPaid(shift.id, paid) && paid) {
       playSound("paid");
@@ -72,6 +82,11 @@ export default function WorkLog() {
   }
 
   async function confirmDelete(shift) {
+    const period = getPayrollPeriodForShift(payrollPeriods, shift.id);
+    if (hasPayrollPayments(period)) {
+      setSaveError("This shift belongs to a payroll period with payments. Undo those payments before deleting it.");
+      return;
+    }
     if (!window.confirm(`Delete the ${shift.shiftType} shift on ${formatShiftDate(shift.date)}? You can undo this for 8 seconds.`)) return;
     const deleted = await deleteShift(shift.id);
     if (!deleted) {
@@ -149,6 +164,8 @@ export default function WorkLog() {
         </div>
         {orderedShifts.length ? <ul>{orderedShifts.map((shift) => {
           const warnings = getShiftRowWarnings(shift);
+          const assignedPeriod = getPayrollPeriodForShift(payrollPeriods, shift.id);
+          const paymentLocked = hasPayrollPayments(assignedPeriod);
           return (
           <li key={shift.id} className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-4 sm:flex-nowrap sm:px-6">
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-tint text-purple"><CalendarDays aria-hidden="true" size={17} /></span>
@@ -158,10 +175,11 @@ export default function WorkLog() {
             </div>
             <div className="min-w-24 text-left sm:text-right"><p className="font-bold tabular-nums">{formatMoney(shift.amount)}</p><div className="flex flex-wrap gap-1 sm:justify-end"><Badge>{shift.paid ? "Paid" : "Unpaid"}</Badge>{warnings.map((warning) => <Badge key={warning.id} tone={warning.id === "fields" ? "blue" : "purple"}><span title={warning.detail} aria-label={`${warning.label}. ${warning.detail}`}>{warning.label}</span></Badge>)}</div></div>
             <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
-              <button type="button" onClick={() => togglePaid(shift)} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line px-3 text-xs font-bold text-purple-deep hover:bg-tint"><Check aria-hidden="true" size={14} />Mark {shift.paid ? "unpaid" : "paid"}</button>
-              <button type="button" onClick={() => openEdit(shift)} aria-label={`Edit shift on ${formatShiftDate(shift.date)}`} className="grid size-10 place-items-center rounded-full border border-line text-purple-deep hover:bg-tint"><Pencil aria-hidden="true" size={15} /></button>
-              <button type="button" onClick={() => confirmDelete(shift)} aria-label={`Delete shift on ${formatShiftDate(shift.date)}`} className="grid size-10 place-items-center rounded-full border border-line text-red-700 hover:bg-red-50"><Trash2 aria-hidden="true" size={15} /></button>
+              <button type="button" disabled={Boolean(assignedPeriod)} title={assignedPeriod ? "Paid status is managed by the payroll period." : undefined} onClick={() => togglePaid(shift)} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line px-3 text-xs font-bold text-purple-deep hover:bg-tint disabled:cursor-not-allowed disabled:opacity-50"><Check aria-hidden="true" size={14} />Mark {shift.paid ? "unpaid" : "paid"}</button>
+              <button type="button" disabled={paymentLocked} onClick={() => openEdit(shift)} aria-label={`Edit shift on ${formatShiftDate(shift.date)}`} className="grid size-10 place-items-center rounded-full border border-line text-purple-deep hover:bg-tint disabled:cursor-not-allowed disabled:opacity-50"><Pencil aria-hidden="true" size={15} /></button>
+              <button type="button" disabled={paymentLocked} onClick={() => confirmDelete(shift)} aria-label={`Delete shift on ${formatShiftDate(shift.date)}`} className="grid size-10 place-items-center rounded-full border border-line text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"><Trash2 aria-hidden="true" size={15} /></button>
             </div>
+            {assignedPeriod && <p className="w-full text-xs leading-5 text-muted">{paymentLocked ? "Undo period payments before editing or deleting this shift." : "Remove this shift from its payroll period before changing its Paid status."}</p>}
           </li>
           );
         })}</ul> : shifts.length
