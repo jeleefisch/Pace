@@ -25,5 +25,5 @@ export const pageDescriptions = {
   "/thirteenth-month": "Keep an eye on your 13th month pay.",
   "/savings": "Follow your progress toward your savings goals.",
   "/installments": "Track your iPhone savings and installment progress.",
-  "/settings": "Make PB Tracker feel like yours.",
+  "/settings": "Make Pace feel like yours.",
 };

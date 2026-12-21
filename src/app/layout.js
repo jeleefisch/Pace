@@ -1,27 +1,38 @@
-import { Geist, Geist_Mono } from "next/font/google";
+import { DM_Mono, Manrope, Newsreader } from "next/font/google";
 import AppShell from "@/components/layout/AppShell";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const manrope = Manrope({
+  variable: "--font-manrope",
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const newsreader = Newsreader({
+  variable: "--font-newsreader",
+  subsets: ["latin"],
+});
+
+const dmMono = DM_Mono({
+  variable: "--font-dm-mono",
+  weight: ["400", "500"],
   subsets: ["latin"],
 });
 
 export const metadata = {
-  title: "PB Tracker | Personal Finance",
-  description: "Track your work shifts, payroll, and savings goals.",
+  title: "Pace | Personal Finance",
+  description: "Pace brings your work, pay, and savings into one personal workspace.",
+  manifest: "/pace.webmanifest",
+  icons: {
+    icon: "/pace-favicon.png",
+    apple: "/pace-icon-180.png",
+  },
 };
 
 export default function RootLayout({ children }) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${manrope.variable} ${newsreader.variable} ${dmMono.variable} h-full antialiased`}
     >
       <body className="min-h-full">
         <AppShell>{children}</AppShell>

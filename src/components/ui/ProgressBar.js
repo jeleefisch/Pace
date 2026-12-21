@@ -1,5 +1,5 @@
 export default function ProgressBar({ value, label, tone = "purple", className = "" }) {
-  const fillColor = tone === "blue" ? "bg-[#7895C9]" : "bg-[#7566B3]";
+  const fillColor = tone === "blue" ? "bg-blue" : "bg-accent";
 
   return (
     <div
@@ -7,7 +7,7 @@ export default function ProgressBar({ value, label, tone = "purple", className =
       aria-valuemax={100}
       aria-valuemin={0}
       aria-valuenow={value}
-      className={`h-2 overflow-hidden rounded-full bg-[#F0EFF5] ${className}`}
+      className={`h-2 overflow-hidden rounded-full bg-tint ${className}`}
       role="progressbar"
     >
       <div className={`h-full rounded-full ${fillColor}`} style={{ width: `${value}%` }} />
