@@ -16,7 +16,7 @@ test("shift pay uses configured base rates and only day OT", () => {
 });
 
 test("night shifts are represented once by their start-date record", () => {
-  assert.equal(calculateThirteenthMonth(shifts, 2026, 0, PAY_RATES.thirteenthMonthBasicPerShift), 100);
+  assert.equal(calculateThirteenthMonth(shifts, 2026, 0), 100);
 });
 
 test("payday repeats every 14 days from its anchor", () => {
@@ -28,7 +28,7 @@ test("payout estimate includes every unpaid shift only", () => {
 });
 
 test("13th month includes paid and unpaid current-year shifts, excludes old shifts, adds prior basic pay, then divides by 12", () => {
-  assert.equal(calculateThirteenthMonth(shifts, 2026, 1200, PAY_RATES.thirteenthMonthBasicPerShift), 200);
+  assert.equal(calculateThirteenthMonth(shifts, 2026, 1200), 200);
 });
 
 test("savings totals include each goal once, including iPhone, and round to centavos", () => {

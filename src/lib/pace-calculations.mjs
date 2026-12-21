@@ -1,3 +1,5 @@
+import { PAY_RATES } from "../config/pay-rates.js";
+
 export function roundMoney(amount) {
   if (!Number.isFinite(amount)) return 0;
   const centavos = amount * 100;
@@ -5,12 +7,24 @@ export function roundMoney(amount) {
 }
 
 export function calculateShiftPay(shiftType, overtimeHours, rates) {
+  return calculateShiftPayBreakdown(shiftType, overtimeHours, rates).total;
+}
+
+export function calculateShiftPayBreakdown(shiftType, overtimeHours, rates) {
   // Pay rules: day base + day OT; night base only until a night OT rate is confirmed.
-  const base = shiftType === "night" ? rates.night : rates.day;
-  const overtime = shiftType === "day" && Number.isFinite(overtimeHours) && overtimeHours > 0
+  // Night overtime is ignored because no rate is confirmed; it must never be priced.
+  if (shiftType !== "day" && shiftType !== "night") throw new RangeError("Shift type must be day or night.");
+  const nightDifferential = shiftType === "night" ? rates.nightDifferential : 0;
+  const basePay = shiftType === "night" ? rates.night - nightDifferential : rates.day;
+  const overtimePay = shiftType === "day" && Number.isFinite(overtimeHours) && overtimeHours > 0
     ? overtimeHours * rates.dayOvertime
     : 0;
-  return roundMoney(base + overtime);
+  return {
+    basePay: roundMoney(basePay),
+    nightDifferential: roundMoney(nightDifferential),
+    overtimePay: roundMoney(overtimePay),
+    total: roundMoney(basePay + nightDifferential + overtimePay),
+  };
 }
 
 export function calculatePayoutEstimate(shifts) {
@@ -18,10 +32,43 @@ export function calculatePayoutEstimate(shifts) {
   return roundMoney(shifts.filter((shift) => !shift.paid).reduce((sum, shift) => sum + shift.amount, 0));
 }
 
-export function calculateThirteenthMonth(shifts, year, priorBasicPay = 0, basicPayPerShift = 600) {
+export function sumShiftEarnings(shifts) {
+  return roundMoney(shifts.reduce(
+    (sum, shift) => sum + (Number.isFinite(shift.amount) ? shift.amount : 0),
+    0,
+  ));
+}
+
+export function calculateDailyShiftEarnings(shifts, daysInMonth) {
+  const dailyAmounts = Array(daysInMonth).fill(0);
+  for (const shift of shifts) {
+    if (typeof shift.date !== "string") continue;
+    const day = Number(shift.date.slice(8, 10));
+    if (Number.isInteger(day) && day >= 1 && day <= dailyAmounts.length) {
+      dailyAmounts[day - 1] = roundMoney(dailyAmounts[day - 1] + (Number.isFinite(shift.amount) ? shift.amount : 0));
+    }
+  }
+  return dailyAmounts;
+}
+
+// The 13th-month basic-pay component always uses the configured basic rate per shift.
+export function calculateThirteenthMonthBasicPay(shifts) {
+  return roundMoney(shifts.length * PAY_RATES.thirteenthMonthBasicPerShift);
+}
+
+export function getShiftsForYear(shifts, year) {
+  const prefix = `${year}-`;
+  return shifts.filter((shift) => shift.date.startsWith(prefix));
+}
+
+export function calculateThirteenthMonth(shifts, year, priorBasicPay) {
   // A shift is dated once on its saved start date; count paid and unpaid shifts equally.
-  const thisYearCount = shifts.filter((shift) => shift.date.startsWith(String(year) + "-")).length;
-  return roundMoney((thisYearCount * basicPayPerShift + priorBasicPay) / 12);
+  if (!Number.isFinite(priorBasicPay) || priorBasicPay < 0) {
+    throw new RangeError("Prior basic pay must be provided as a nonnegative amount.");
+  }
+  const thisYearShifts = getShiftsForYear(shifts, year);
+  const basicPay = calculateThirteenthMonthBasicPay(thisYearShifts);
+  return roundMoney((basicPay + priorBasicPay) / 12);
 }
 
 export function calculateSavingsTotals(goals) {

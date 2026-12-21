@@ -26,6 +26,15 @@ function isValidDateKey(value) {
   return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
 }
 
+function hasValidShiftTypeAndOvertime(shift) {
+  return Boolean(
+    shift &&
+    ["day", "night"].includes(shift.shiftType) &&
+    !(shift.shiftType === "night" && shift.overtimeHours != null && shift.overtimeHours !== 0) &&
+    !(shift.shiftType === "night" && shift.appliedOvertimeRate != null && shift.appliedOvertimeRate !== 0)
+  );
+}
+
 function isValidGoal(goal) {
   return Boolean(
     goal &&
@@ -54,6 +63,7 @@ function canReplaceData(data) {
   return Boolean(
     data &&
     Array.isArray(data.shifts) &&
+    data.shifts.every(hasValidShiftTypeAndOvertime) &&
     Array.isArray(data.pondoTransactions) &&
     Array.isArray(data.savingsGoals) &&
     data.pondoTransactions.every((item) =>
@@ -84,13 +94,19 @@ export function paceReducer(state, action) {
     case "storage/status":
       return { ...state, storageStatus: action.status, storageReason: action.reason ?? "" };
     case "shifts/add":
-      return { ...state, shifts: [action.shift, ...state.shifts] };
+      return hasValidShiftTypeAndOvertime(action.shift)
+        ? { ...state, shifts: [action.shift, ...state.shifts] }
+        : state;
     case "shifts/update":
-      return { ...state, shifts: state.shifts.map((shift) => shift.id === action.shift.id ? action.shift : shift) };
+      return hasValidShiftTypeAndOvertime(action.shift)
+        ? { ...state, shifts: state.shifts.map((shift) => shift.id === action.shift.id ? action.shift : shift) }
+        : state;
     case "shifts/delete":
       return { ...state, shifts: state.shifts.filter((shift) => shift.id !== action.id) };
     case "shifts/set-paid":
-      return { ...state, shifts: state.shifts.map((shift) => shift.id === action.id ? { ...shift, paid: action.paid } : shift) };
+      return state.shifts.every(hasValidShiftTypeAndOvertime)
+        ? { ...state, shifts: state.shifts.map((shift) => shift.id === action.id ? { ...shift, paid: action.paid } : shift) }
+        : state;
     case "payday/save":
       return typeof action.value === "string" && (action.value === "" || isValidDateKey(action.value))
         ? { ...state, nextPayday: action.value }

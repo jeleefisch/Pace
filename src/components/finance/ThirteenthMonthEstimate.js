@@ -5,7 +5,12 @@ import { Gift, Info } from "lucide-react";
 import { usePaceData } from "@/components/data/PaceDataProvider";
 import { PAY_RATES } from "@/config/pay-rates";
 import { formatMoney } from "@/lib/dashboard-data";
-import { calculateThirteenthMonth, roundMoney } from "@/lib/pace-calculations.mjs";
+import {
+  calculateThirteenthMonth,
+  calculateThirteenthMonthBasicPay,
+  getShiftsForYear,
+  roundMoney,
+} from "@/lib/pace-calculations.mjs";
 import Card from "@/components/ui/Card";
 import OrbitArt from "@/components/ui/OrbitArt";
 
@@ -50,11 +55,12 @@ export default function ThirteenthMonthEstimate() {
 
   if (year === null || storageStatus === "loading") return <Card className="h-64 animate-pulse bg-surface" aria-label="Loading 13th month estimate" />;
 
-  const yearShifts = shifts.filter((shift) => shift.date.startsWith(`${year}-`));
-  const shiftBasicPay = yearShifts.length * PAY_RATES.thirteenthMonthBasicPerShift;
-  const priorPayForYear = thirteenthMonthPriorPayYear === year ? thirteenthMonthPriorPay : 0;
-  // Pace's estimate rule: PHP 600 basic pay per current-year shift plus prior basic pay, divided by 12; differential and OT are excluded.
-  const estimate = calculateThirteenthMonth(yearShifts, year, priorPayForYear, PAY_RATES.thirteenthMonthBasicPerShift);
+  const yearShifts = getShiftsForYear(shifts, year);
+  const hasPriorPayForYear = thirteenthMonthPriorPayYear === year;
+  const priorPayForYear = hasPriorPayForYear ? thirteenthMonthPriorPay : 0;
+  const shiftBasicPay = calculateThirteenthMonthBasicPay(yearShifts);
+  // Pace's estimate rule: configured basic pay per current-year shift plus prior basic pay, divided by 12; differential and OT are excluded.
+  const estimate = calculateThirteenthMonth(yearShifts, year, priorPayForYear);
 
   return (
     <div className="pace-stagger mx-auto max-w-3xl space-y-5 sm:space-y-6">
@@ -69,12 +75,12 @@ export default function ThirteenthMonthEstimate() {
         </div>
         <div className="p-5 sm:p-7">
           <dl className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-control border border-line bg-paper p-4"><dt className="text-sm font-bold text-muted">Pace shifts this year</dt><dd className="mt-1 font-display text-2xl font-medium">{yearShifts.length} · {formatMoney(shiftBasicPay)}</dd><p className="mt-1 text-xs text-muted">Paid and unpaid shifts · PHP 600 basic pay each</p></div>
-            <div className="rounded-control border border-line bg-paper p-4"><dt className="text-sm font-bold text-muted">Basic pay from before Pace</dt><dd className="mt-1 font-display text-2xl font-medium">{formatMoney(priorPayForYear)}</dd><p className="mt-1 text-xs text-muted">Optional amount for {year}</p></div>
+            <div className="rounded-control border border-line bg-paper p-4"><dt className="text-sm font-bold text-muted">Pace shifts this year</dt><dd className="mt-1 font-display text-2xl font-medium">{yearShifts.length} · {formatMoney(shiftBasicPay)}</dd><p className="mt-1 text-xs text-muted">Paid and unpaid shifts · PHP {PAY_RATES.thirteenthMonthBasicPerShift} basic pay each</p></div>
+            <div className="rounded-control border border-line bg-paper p-4"><dt className="text-sm font-bold text-muted">Basic pay from before Pace</dt><dd className="mt-1 font-display text-2xl font-medium">{formatMoney(priorPayForYear)}</dd><p className="mt-1 text-xs text-muted">{hasPriorPayForYear ? `Recorded for ${year}.` : `Not recorded for ${year}; optional.`}</p></div>
           </dl>
           <p className="mt-4 text-sm font-semibold">Calculation: (basic pay from this year’s shifts + earlier basic pay) ÷ 12.</p>
           <PriorPayField key={`${year}-${priorPayForYear}`} value={priorPayForYear} onSave={(amount) => saveThirteenthMonthPriorPay(amount, year)} />
-          <p className="mt-4 flex items-start gap-2 border-t border-line pt-4 text-sm leading-6 text-muted"><Info aria-hidden="true" size={17} className="mt-0.5 shrink-0 text-purple" />This is an estimate and may differ from company policy. Basic pay is PHP 600 per shift for both day and night. Night differential and overtime are excluded. This estimate is not added to Pondo.</p>
+          <p className="mt-4 flex items-start gap-2 border-t border-line pt-4 text-sm leading-6 text-muted"><Info aria-hidden="true" size={17} className="mt-0.5 shrink-0 text-purple" />This is an estimate and may differ from company policy. Basic pay is PHP {PAY_RATES.thirteenthMonthBasicPerShift} per shift for both day and night. Night differential and overtime are excluded. This estimate is not added to Pondo.</p>
         </div>
       </Card>
     </div>

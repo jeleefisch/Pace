@@ -1,4 +1,10 @@
-import { calculatePayoutEstimate, getNextPayday, roundMoney } from "./pace-calculations.mjs";
+import {
+  calculateDailyShiftEarnings,
+  calculatePayoutEstimate,
+  getNextPayday,
+  roundMoney,
+  sumShiftEarnings,
+} from "./pace-calculations.mjs";
 
 const NICE_INTERVAL_STEPS = [1, 2, 2.5, 5, 10];
 
@@ -17,9 +23,6 @@ export function getDeviceDateKey(date = new Date()) {
 
 const validAmount = (amount) =>
   typeof amount === "number" && Number.isFinite(amount) ? amount : 0;
-
-const sumAmounts = (items) =>
-  roundMoney(items.reduce((sum, item) => sum + validAmount(item.amount), 0));
 
 function niceChartInterval(total) {
   const safeTotal = Number.isFinite(total) && total > 0 ? total : 0;
@@ -47,26 +50,18 @@ export function deriveDashboardData(shifts, today) {
     (shift) =>
       typeof shift.date === "string" && shift.date >= weekStartKey && shift.date <= todayKey,
   ).length;
-  const dailyAmounts = Array(today.getDate()).fill(0);
-
-  for (const shift of monthShifts) {
-    const day = Number(shift.date.slice(8, 10));
-    if (Number.isInteger(day) && day >= 1 && day <= dailyAmounts.length) {
-      dailyAmounts[day - 1] = roundMoney(dailyAmounts[day - 1] + validAmount(shift.amount));
-    }
-  }
-
+  const dailyAmounts = calculateDailyShiftEarnings(monthShifts, today.getDate());
   let runningTotal = 0;
   const cumulativeEarnings = dailyAmounts.map((amount) => {
     runningTotal = roundMoney(runningTotal + amount);
     return runningTotal;
   });
-  const monthlyEarnings = sumAmounts(monthShifts);
+  const monthlyEarnings = sumShiftEarnings(monthShifts);
   return {
     monthlyEarnings,
     pendingSalary: calculatePayoutEstimate(shifts),
     pendingShiftCount: pendingShifts.length,
-    receivedSalary: sumAmounts(receivedShifts),
+    receivedSalary: sumShiftEarnings(receivedShifts),
     totalShiftCount: shifts.length,
     weeklyShiftCount,
     chart: {

@@ -17,7 +17,7 @@ function makeGoal(id, kind = "standard", transactions = [contribution(`${id}-con
 test("reducer handles load, storage status, and shift actions without mutating prior state", () => {
   const original = {
     ...initialPaceState,
-    shifts: [{ id: "shift-1", paid: false }],
+    shifts: [{ id: "shift-1", shiftType: "day", overtimeHours: 0, paid: false }],
   };
   const snapshot = structuredClone(original);
   const loaded = paceReducer(original, {
@@ -28,11 +28,17 @@ test("reducer handles load, storage status, and shift actions without mutating p
   assert.equal(loaded.storageStatus, "ready");
   assert.deepEqual(original, snapshot);
 
-  const added = paceReducer(loaded, { type: "shifts/add", shift: { id: "shift-2", paid: false } });
-  const updated = paceReducer(added, { type: "shifts/update", shift: { id: "shift-2", paid: true } });
+  const added = paceReducer(loaded, {
+    type: "shifts/add",
+    shift: { id: "shift-2", shiftType: "day", overtimeHours: 0, paid: false },
+  });
+  const updated = paceReducer(added, {
+    type: "shifts/update",
+    shift: { id: "shift-2", shiftType: "day", overtimeHours: 0, paid: true },
+  });
   const paid = paceReducer(updated, { type: "shifts/set-paid", id: "shift-1", paid: true });
   const deleted = paceReducer(paid, { type: "shifts/delete", id: "shift-2" });
-  assert.deepEqual(deleted.shifts, [{ id: "shift-1", paid: true }]);
+  assert.deepEqual(deleted.shifts, [{ id: "shift-1", shiftType: "day", overtimeHours: 0, paid: true }]);
   assert.notEqual(deleted.shifts, original.shifts);
 
   const status = paceReducer(deleted, { type: "storage/status", status: "unavailable", reason: "write-blocked" });
@@ -113,7 +119,13 @@ test("savings reducer actions prevent negative balances and keep one iPhone goal
 
 test("import replacement and celebration actions are immutable", () => {
   const importedData = {
-    shifts: [{ id: "imported-shift" }],
+    shifts: [{
+      id: "imported-shift",
+      date: "2026-12-21",
+      shiftType: "day",
+      amount: 600,
+      paid: false,
+    }],
     nextPayday: "",
     pondoTransactions: [{ id: "fund", type: "in", amount: 50 }],
     savingsGoals: [makeGoal("standard")],

@@ -3,6 +3,8 @@
  * thirteenthMonthPriorPay/year, and preferences (soundEffects, celebrations,
  * animations). Loads never write; invalid or newer stored data is preserved.
  */
+import { SHIFT_HOURS } from "../config/pay-rates.js";
+
 export const PACE_STORAGE_KEY = "pace-local-data-v1";
 export const CURRENT_VERSION = 1;
 export const PACE_STORAGE_VERSION = CURRENT_VERSION;
@@ -60,7 +62,7 @@ export function validatePaceData(data) {
       typeof shift.id !== "string" || !shift.id.trim() || !isDateKey(shift.date) ||
       !["day", "night"].includes(shift.shiftType) || !Number.isFinite(shift.amount) || shift.amount <= 0 || shift.amount > MAX_STORED_AMOUNT ||
       typeof shift.paid !== "boolean" ||
-      (shift.hours != null && shift.hours !== 8) ||
+      (shift.hours != null && shift.hours !== SHIFT_HOURS) ||
       (shift.appliedRate != null && (!Number.isFinite(shift.appliedRate) || shift.appliedRate <= 0)) ||
       (shift.overtimeHours != null && (!Number.isFinite(shift.overtimeHours) || shift.overtimeHours < 0 || shift.overtimeHours > 24 || (shift.shiftType === "night" && shift.overtimeHours !== 0))) ||
       (shift.appliedOvertimeRate != null && (!Number.isFinite(shift.appliedOvertimeRate) || shift.appliedOvertimeRate < 0 || shift.shiftType === "night" && shift.appliedOvertimeRate !== 0)),

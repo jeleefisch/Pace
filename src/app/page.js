@@ -325,7 +325,7 @@ function DashboardContent() {
         <RecentShifts shifts={dashboard.recentShifts} onAdd={() => setAddDialogOpen(true)} disabled={storageStatus === "loading"} />
         <ProgressNote />
       </div>
-      {addDialogOpen && <ShiftDialog onClose={() => setAddDialogOpen(false)} onSave={async (shift) => { const first = shifts.length === 0; const saved = await addShift(shift); if (saved) { playSound("shift"); if (first) celebrate("shift"); setAddDialogOpen(false); } return saved; }} />}
+      {addDialogOpen && <ShiftDialog existingShifts={shifts} onClose={() => setAddDialogOpen(false)} onSave={async (shift) => { const first = shifts.length === 0; const saved = await addShift(shift); if (saved) { playSound("shift"); if (first) celebrate("shift"); setAddDialogOpen(false); } return saved; }} />}
     </div>
   );
 }
