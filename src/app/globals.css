@@ -53,10 +53,22 @@
   --shadow-panel: 0 2px 5px #3223430a, 0 12px 28px #3223430a;
   --ease-pace: cubic-bezier(.22, 1, .36, 1);
   --animate-pace-reveal: pace-reveal 300ms var(--ease-pace) backwards;
+  --animate-pace-progress: pace-progress 480ms var(--ease-pace) both;
+  --animate-pace-chart-line: pace-chart-line 850ms var(--ease-pace) both;
 
   @keyframes pace-reveal {
     from { opacity: .78; translate: 0 5px; }
     to { opacity: 1; translate: 0 0; }
+  }
+
+  @keyframes pace-progress {
+    from { scale: .05 1; }
+    to { scale: 1 1; }
+  }
+
+  @keyframes pace-chart-line {
+    from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+    to { stroke-dasharray: 1; stroke-dashoffset: 0; }
   }
 }
 

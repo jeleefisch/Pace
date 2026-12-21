@@ -1,4 +1,11 @@
-export default function ProgressBar({ value, label, tone = "purple", className = "" }) {
+export default function ProgressBar({
+  value,
+  label,
+  tone = "purple",
+  className = "",
+  fillClassName = "",
+  trackClassName = "",
+}) {
   const fillColor = tone === "blue" ? "bg-blue" : "bg-accent";
 
   return (
@@ -7,10 +14,13 @@ export default function ProgressBar({ value, label, tone = "purple", className =
       aria-valuemax={100}
       aria-valuemin={0}
       aria-valuenow={value}
-      className={`h-2 overflow-hidden rounded-full bg-tint ${className}`}
+      className={`h-2 overflow-hidden rounded-full ${trackClassName || "bg-tint"} ${className}`}
       role="progressbar"
     >
-      <div className={`h-full rounded-full ${fillColor}`} style={{ width: `${value}%` }} />
+      <div
+        className={`h-full origin-left rounded-full motion-safe:animate-pace-progress ${fillClassName || fillColor}`}
+        style={{ width: `${value}%` }}
+      />
     </div>
   );
 }

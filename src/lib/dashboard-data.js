@@ -36,6 +36,8 @@ const dateKey = (date) => {
   return `${year}-${month}-${day}`;
 };
 
+export const formatDateKey = dateKey;
+
 const validAmount = (amount) =>
   typeof amount === "number" && Number.isFinite(amount) ? amount : 0;
 
@@ -43,10 +45,10 @@ const sumAmounts = (items) =>
   items.reduce((sum, item) => sum + validAmount(item.amount), 0);
 
 function niceChartInterval(total) {
-  if (!Number.isFinite(total) || total <= 0) return 1;
+  const safeTotal = Number.isFinite(total) && total > 0 ? total : 0;
 
-  const scale = 10 ** Math.floor(Math.log10(total / 3));
-  const step = NICE_INTERVAL_STEPS.find((value) => value * scale * 3 >= total) ?? 10;
+  const scale = 10 ** Math.floor(Math.log10(Math.max(safeTotal, 1) / 3));
+  const step = NICE_INTERVAL_STEPS.find((value) => value * scale * 3 >= safeTotal) ?? 10;
   const interval = step * scale;
 
   return Number.isFinite(interval) && interval > 0 ? interval : total / 3;
