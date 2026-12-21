@@ -1,15 +1,3 @@
-const SAMPLE_AMOUNTS = [
-  1200,
-  1125,
-  1200,
-  1625,
-  1625,
-  1625,
-  ...Array(11).fill(1375),
-  1325,
-];
-
-const SAMPLE_DAY_OFFSETS = [0, 2, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 const NICE_INTERVAL_STEPS = [1, 2, 2.5, 5, 10];
 
 export const savingsGoals = [
@@ -38,6 +26,10 @@ const dateKey = (date) => {
 
 export const formatDateKey = dateKey;
 
+export function getDeviceDateKey(date = new Date()) {
+  return dateKey(date);
+}
+
 const validAmount = (amount) =>
   typeof amount === "number" && Number.isFinite(amount) ? amount : 0;
 
@@ -52,23 +44,6 @@ function niceChartInterval(total) {
   const interval = step * scale;
 
   return Number.isFinite(interval) && interval > 0 ? interval : total / 3;
-}
-
-export function createSampleShifts(today = new Date()) {
-  const currentDay = Math.min(today.getDate(), 18);
-
-  return SAMPLE_AMOUNTS.map((amount, index) => {
-    const day = Math.max(1, currentDay - SAMPLE_DAY_OFFSETS[index]);
-    const date = new Date(today.getFullYear(), today.getMonth(), day);
-
-    return {
-      id: `sample-${index}`,
-      date: dateKey(date),
-      hours: index === 1 ? 7.5 : 8,
-      amount,
-      paid: index >= 6,
-    };
-  });
 }
 
 export function deriveDashboardData(shifts, today) {
@@ -101,11 +76,6 @@ export function deriveDashboardData(shifts, today) {
     return runningTotal;
   });
   const monthlyEarnings = sumAmounts(monthShifts);
-  const payoutDate = new Date(today.getFullYear(), today.getMonth() + 1, -1);
-  if (dateKey(payoutDate) <= todayKey) {
-    payoutDate.setMonth(today.getMonth() + 2, -1);
-  }
-
   return {
     monthlyEarnings,
     pendingSalary: sumAmounts(pendingShifts),
@@ -113,7 +83,6 @@ export function deriveDashboardData(shifts, today) {
     receivedSalary: sumAmounts(receivedShifts),
     totalShiftCount: shifts.length,
     weeklyShiftCount,
-    payoutDate,
     chart: {
       dailyAmounts,
       cumulativeEarnings,
@@ -125,6 +94,20 @@ export function deriveDashboardData(shifts, today) {
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 3),
   };
+}
+
+export function getNextPayday(anchorDate, today) {
+  if (!anchorDate) return null;
+  if (!today) return null;
+  const nextDate = parseLocalDate(anchorDate);
+  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12);
+  if (Number.isNaN(nextDate.getTime())) return null;
+  if (nextDate < todayStart) {
+    const dayNumber = (value) => Date.UTC(value.getFullYear(), value.getMonth(), value.getDate());
+    const days = Math.round((dayNumber(todayStart) - dayNumber(nextDate)) / 86400000);
+    nextDate.setDate(nextDate.getDate() + Math.ceil(days / 14) * 14);
+  }
+  return nextDate;
 }
 
 export function formatMoney(amount) {

@@ -1,5 +1,6 @@
-import { Suspense } from "react";
-import { io } from "next/cache";
+"use client";
+
+import { useEffect, useState } from "react";
 import {
   ArrowDownLeft,
   CalendarDays,
@@ -8,12 +9,12 @@ import {
   Smartphone,
   Sparkles,
   TrendingUp,
+  Plus,
 } from "lucide-react";
 import Badge from "@/components/ui/Badge";
 import Card from "@/components/ui/Card";
 import ProgressBar from "@/components/ui/ProgressBar";
 import {
-  createSampleShifts,
   deriveDashboardData,
   formatAxisAmount,
   formatDateKey,
@@ -22,7 +23,10 @@ import {
   formatShiftDate,
   formatShiftWeekday,
   savingsGoals,
+  getNextPayday,
 } from "@/lib/dashboard-data";
+import { usePaceData } from "@/components/data/PaceDataProvider";
+import ShiftDialog from "@/components/work-log/ShiftDialog";
 
 const goalIcons = {
   savings: PiggyBank,
@@ -131,12 +135,12 @@ function EarningsChart({ today, total, chart }) {
   );
 }
 
-function PayoutCard({ amount, date }) {
+function PayoutCard({ amount, date, hasPayday }) {
   return (
     <section className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-panel border border-[#5f5085] bg-linear-to-br from-[#392d54] via-[#514170] to-[#4b557d] p-5 text-white shadow-panel transition-[translate,box-shadow] duration-200 ease-pace [@media(hover:hover)]:hover:-translate-y-px [@media(hover:hover)]:hover:shadow-[0_8px_24px_#32234324] sm:p-6">
       <div aria-hidden="true" className="absolute -right-9 -bottom-12 -z-10 size-64 rounded-[50%] border-[1px] border-white/15 shadow-[0_0_0_10px_#ffffff08,0_0_0_25px_#ffffff08,0_0_0_43px_#ffffff08]" />
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-extrabold">Next Payout</h2>
+        <h2 className="text-sm font-extrabold">Unpaid shifts total</h2>
         <span className="grid size-9 place-items-center rounded-full border border-white/30 bg-white/10">
           <CalendarDays aria-hidden="true" size={17} />
         </span>
@@ -145,10 +149,10 @@ function PayoutCard({ amount, date }) {
         {formatMoney(amount)}
       </p>
       <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-white/25 pt-3.5 text-sm">
-        <span className="text-white/80">Expected date</span>
-        <time dateTime={formatDateKey(date)} className="font-bold">
-          {formatLongDate(date)}
-        </time>
+        <span className="text-white/80">{hasPayday ? "Next payday" : "Payday"}</span>
+        {hasPayday && date ? (
+          <time dateTime={formatDateKey(date)} className="font-bold">{formatLongDate(date)}</time>
+        ) : <span className="font-bold">Set your payday</span>}
       </div>
     </section>
   );
@@ -245,7 +249,7 @@ function SavingsGoals() {
   );
 }
 
-function RecentShifts({ shifts }) {
+function RecentShifts({ shifts, onAdd, disabled }) {
   return (
     <section aria-labelledby="recent-shifts-title" className="min-w-0 overflow-hidden rounded-panel border border-line bg-surface shadow-panel motion-safe:animate-pace-reveal">
       <div className="px-5 py-5 sm:px-6">
@@ -253,6 +257,7 @@ function RecentShifts({ shifts }) {
           <h2 id="recent-shifts-title" className="font-display text-[2rem] font-medium leading-none tracking-[-0.025em]">Recent Work Shifts</h2>
           <p className="mt-2 text-sm text-muted">Your latest logged hours</p>
         </div>
+        <button type="button" disabled={disabled} onClick={onAdd} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-accent px-4 text-sm font-bold text-white transition-colors hover:bg-purple-deep disabled:cursor-wait disabled:opacity-60"><Plus aria-hidden="true" size={16} />Add Shift</button>
       </div>
       {shifts.length > 0 ? (
         <ul>
@@ -293,24 +298,32 @@ function ProgressNote() {
   );
 }
 
-async function DashboardContent() {
-  await io();
-  const today = new Date();
-  const shifts = createSampleShifts(today);
+function DashboardContent() {
+  const { shifts, nextPayday, addShift, storageStatus } = usePaceData();
+  const [today, setToday] = useState(null);
+  const [addDialogOpen, setAddDialogOpen] = useState(false);
+  useEffect(() => {
+    // Initialize client time after hydration to avoid a server/client mismatch.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setToday(new Date());
+  }, []);
+  if (!today) return <DashboardLoading />;
   const dashboard = deriveDashboardData(shifts, today);
+  const payoutDate = getNextPayday(nextPayday, today);
 
   return (
     <div className="space-y-5 sm:space-y-6">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
         <EarningsChart today={today} total={dashboard.monthlyEarnings} chart={dashboard.chart} />
-        <PayoutCard amount={dashboard.pendingSalary} date={dashboard.payoutDate} />
+        <PayoutCard amount={dashboard.pendingSalary} date={payoutDate} hasPayday={Boolean(nextPayday)} />
       </div>
       <OverviewMetrics data={dashboard} />
       <SavingsGoals />
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
-        <RecentShifts shifts={dashboard.recentShifts} />
+        <RecentShifts shifts={dashboard.recentShifts} onAdd={() => setAddDialogOpen(true)} disabled={storageStatus === "loading"} />
         <ProgressNote />
       </div>
+      {addDialogOpen && <ShiftDialog onClose={() => setAddDialogOpen(false)} onSave={(shift) => { addShift(shift); setAddDialogOpen(false); }} />}
     </div>
   );
 }
@@ -323,18 +336,11 @@ function DashboardLoading() {
         <div className="min-h-64 rounded-panel border border-line bg-tint" />
       </div>
       <div className="h-32 rounded-panel border border-line bg-surface shadow-panel" />
-      <div className="grid gap-4 min-[660px]:grid-cols-2">
-        <div className="h-36 rounded-panel border border-line bg-surface" />
-        <div className="h-36 rounded-panel border border-line bg-surface" />
-      </div>
+      <div className="grid gap-4 min-[660px]:grid-cols-2"><div className="h-36 rounded-panel border border-line bg-surface" /><div className="h-36 rounded-panel border border-line bg-surface" /></div>
     </div>
   );
 }
 
 export default function Home() {
-  return (
-    <Suspense fallback={<DashboardLoading />}>
-      <DashboardContent />
-    </Suspense>
-  );
+  return <DashboardContent />;
 }

@@ -1,5 +1,6 @@
 import { DM_Mono, Manrope, Newsreader } from "next/font/google";
 import AppShell from "@/components/layout/AppShell";
+import { PaceDataProvider } from "@/components/data/PaceDataProvider";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -35,7 +36,9 @@ export default function RootLayout({ children }) {
       className={`${manrope.variable} ${newsreader.variable} ${dmMono.variable} h-full antialiased`}
     >
       <body className="min-h-full">
-        <AppShell>{children}</AppShell>
+        <PaceDataProvider>
+          <AppShell>{children}</AppShell>
+        </PaceDataProvider>
       </body>
     </html>
   );

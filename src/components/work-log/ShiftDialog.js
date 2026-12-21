@@ -1,0 +1,123 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
+import { PAY_RATES, SHIFT_HOURS } from "@/config/pay-rates";
+import { formatDateKey, formatMoney, formatShiftDate, getDeviceDateKey, parseLocalDate } from "@/lib/dashboard-data";
+import DatePickerField from "@/components/ui/DatePickerField";
+
+function getYesterdayKey() {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  return getDeviceDateKey(yesterday);
+}
+
+export default function ShiftDialog({ shift = null, onClose, onSave }) {
+  const dialog = useRef(null);
+  const [date, setDate] = useState(() => shift?.date ?? getDeviceDateKey());
+  const [shiftType, setShiftType] = useState(() => shift?.shiftType ?? "day");
+  const [overtimeHours, setOvertimeHours] = useState(() => String(shift?.overtimeHours ?? 0));
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return undefined;
+    element.showModal();
+    return () => { if (element.open) element.close(); };
+  }, []);
+
+  const isEditing = Boolean(shift);
+  const hasMatchingSnapshot = isEditing && shift.shiftType === shiftType;
+  const appliedRate = hasMatchingSnapshot && Number.isFinite(shift.appliedRate)
+    ? shift.appliedRate
+    : PAY_RATES[shiftType];
+  const appliedOvertimeRate = shiftType === "day"
+    ? (hasMatchingSnapshot && Number.isFinite(shift.appliedOvertimeRate)
+      ? shift.appliedOvertimeRate
+      : PAY_RATES.dayOvertime)
+    : null;
+  const parsedOvertime = Number(overtimeHours);
+  const validOvertime = Number.isFinite(parsedOvertime) && parsedOvertime >= 0;
+  const effectiveOvertime = shiftType === "day" && validOvertime ? parsedOvertime : 0;
+  const pay = appliedRate + effectiveOvertime * (appliedOvertimeRate ?? 0);
+
+  function submit(event) {
+    event.preventDefault();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parseLocalDate(date).getTime()) || formatDateKey(parseLocalDate(date)) !== date) {
+      setError("Choose a valid work date.");
+      return;
+    }
+    if (!validOvertime) {
+      setError("Overtime hours must be zero or more.");
+      return;
+    }
+    onSave({
+      id: shift?.id ?? globalThis.crypto?.randomUUID?.() ?? `shift-${Date.now()}`,
+      date,
+      shiftType,
+      hours: SHIFT_HOURS,
+      appliedRate,
+      overtimeHours: effectiveOvertime,
+      appliedOvertimeRate,
+      amount: pay,
+      paid: shift?.paid ?? false,
+    });
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      data-pace-dialog=""
+      aria-labelledby="shift-dialog-title"
+      onClose={onClose}
+      onClick={(event) => { if (event.target === dialog.current) onClose(); }}
+      className="fixed inset-0 m-auto max-h-[min(92dvh,48rem)] w-[calc(100%-1rem)] max-w-lg overflow-y-auto rounded-panel border border-line bg-surface p-0 text-ink shadow-panel backdrop:bg-ink/40 sm:w-[calc(100%-2rem)]"
+    >
+      <div className="p-5 sm:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="shift-dialog-title" className="font-display text-2xl font-medium">{isEditing ? "Edit Shift" : "Add Shift"}</h2>
+            <p className="mt-1 text-sm leading-5 text-muted">Each shift is 8 hours. Night shifts count on their start date.</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close shift dialog" className="grid size-10 shrink-0 place-items-center rounded-full border border-line hover:bg-tint"><X aria-hidden="true" size={18} /></button>
+        </div>
+
+        <form onSubmit={submit} className="mt-5 space-y-4">
+          <div>
+            <DatePickerField id="shift-date" label="Work date" value={date} required onChange={(value) => { setDate(value); setError(""); }} />
+            <div className="mt-2 flex gap-2">
+              <button type="button" onClick={() => { setDate(getDeviceDateKey()); setError(""); }} className="min-h-9 rounded-full border border-line px-4 text-xs font-bold text-purple-deep hover:bg-tint">Today</button>
+              <button type="button" onClick={() => { setDate(getYesterdayKey()); setError(""); }} className="min-h-9 rounded-full border border-line px-4 text-xs font-bold text-purple-deep hover:bg-tint">Yesterday</button>
+            </div>
+          </div>
+
+          <fieldset>
+            <legend className="mb-2 text-sm font-bold">Shift type</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {["day", "night"].map((type) => (
+                <button key={type} type="button" aria-pressed={shiftType === type} onClick={() => { setShiftType(type); setError(""); }} className={`min-h-11 rounded-control border px-3 text-sm font-bold capitalize transition-colors ${shiftType === type ? "border-purple bg-tint text-purple-deep" : "border-line bg-surface text-muted hover:bg-tint"}`}>
+                  {type} · {formatMoney(PAY_RATES[type])}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          <label className="grid gap-1.5 text-sm font-bold" htmlFor="shift-overtime">Overtime hours
+            <input id="shift-overtime" type="number" inputMode="decimal" min="0" step="any" value={shiftType === "day" ? overtimeHours : "0"} disabled={shiftType === "night"} onChange={(event) => { setOvertimeHours(event.target.value); setError(""); }} aria-describedby="shift-ot-help" className="min-h-11 rounded-control border border-line bg-surface px-3 font-normal disabled:cursor-not-allowed disabled:bg-workspace disabled:text-muted" />
+            <span id="shift-ot-help" className="text-xs font-normal leading-5 text-muted">{shiftType === "day" ? `Day OT: ${formatMoney(PAY_RATES.dayOvertime)} per hour.` : "Night OT is disabled because its rate has not been confirmed."}</span>
+          </label>
+
+          <div className="rounded-control bg-tint px-4 py-3">
+            <p className="text-xs font-bold text-muted">Shift pay</p>
+            <p className="mt-0.5 font-display text-2xl font-medium tabular-nums">{validOvertime ? formatMoney(pay) : "Check OT hours"}</p>
+          </div>
+          {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
+          <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+            <button type="button" onClick={onClose} className="min-h-11 rounded-full border border-line px-5 text-sm font-bold hover:bg-tint">Cancel</button>
+            <button type="submit" className="min-h-11 rounded-full bg-accent px-5 text-sm font-bold text-white hover:bg-purple-deep">{isEditing ? "Save changes" : "Save shift"}</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+  );
+}

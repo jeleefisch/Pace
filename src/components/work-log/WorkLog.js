@@ -1,0 +1,67 @@
+"use client";
+
+import { useState } from "react";
+import { CalendarDays, Check, Pencil, Plus, Trash2 } from "lucide-react";
+import { usePaceData } from "@/components/data/PaceDataProvider";
+import { formatMoney, formatShiftDate, formatShiftWeekday } from "@/lib/dashboard-data";
+import Badge from "@/components/ui/Badge";
+import Card from "@/components/ui/Card";
+import ShiftDialog from "@/components/work-log/ShiftDialog";
+
+export default function WorkLog() {
+  const { shifts, storageStatus, addShift, updateShift, deleteShift, setShiftPaid } = usePaceData();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingShift, setEditingShift] = useState(null);
+
+  function openAdd() {
+    setEditingShift(null);
+    setDialogOpen(true);
+  }
+
+  function openEdit(shift) {
+    setEditingShift(shift);
+    setDialogOpen(true);
+  }
+
+  function saveShift(shift) {
+    if (editingShift) updateShift(shift);
+    else addShift(shift);
+    setDialogOpen(false);
+  }
+
+  function confirmDelete(shift) {
+    if (!window.confirm(`Delete the ${shift.shiftType} shift on ${formatShiftDate(shift.date)}? This cannot be undone.`)) return;
+    deleteShift(shift.id);
+  }
+
+  const orderedShifts = [...shifts].sort((a, b) => b.date.localeCompare(a.date));
+
+  return (
+    <div className="space-y-5 sm:space-y-6">
+      {storageStatus === "corrupt" && <p role="alert" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Pace could not read the saved browser data. It has been left untouched to protect your records. New changes will remain in this page until the stored data is repaired.</p>}
+      {storageStatus === "unavailable" && <p role="status" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Browser storage is unavailable. Changes are temporary and may not remain after this page closes.</p>}
+      <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-5 sm:px-6">
+          <div><h2 className="font-display text-2xl font-medium">Work Shifts</h2><p className="mt-1 text-sm text-muted">Add and manage your 8-hour shifts.</p></div>
+          <button type="button" disabled={storageStatus === "loading"} onClick={openAdd} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-purple-deep disabled:cursor-wait disabled:opacity-60"><Plus aria-hidden="true" size={17} />Add Shift</button>
+        </div>
+        {orderedShifts.length ? <ul>{orderedShifts.map((shift) => (
+          <li key={shift.id} className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-4 sm:flex-nowrap sm:px-6">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-tint text-purple"><CalendarDays aria-hidden="true" size={17} /></span>
+            <div className="min-w-0 flex-1">
+              <p className="font-bold">{formatShiftDate(shift.date)}</p>
+              <p className="text-sm text-muted">{formatShiftWeekday(shift.date)} · {shift.shiftType === "night" ? "Night" : "Day"} · 8 hours · {shift.overtimeHours || 0} OT hours</p>
+            </div>
+            <div className="min-w-24 text-left sm:text-right"><p className="font-bold tabular-nums">{formatMoney(shift.amount)}</p><Badge>{shift.paid ? "Paid" : "Unpaid"}</Badge></div>
+            <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
+              <button type="button" onClick={() => setShiftPaid(shift.id, !shift.paid)} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line px-3 text-xs font-bold text-purple-deep hover:bg-tint"><Check aria-hidden="true" size={14} />Mark {shift.paid ? "unpaid" : "paid"}</button>
+              <button type="button" onClick={() => openEdit(shift)} aria-label={`Edit shift on ${formatShiftDate(shift.date)}`} className="grid size-10 place-items-center rounded-full border border-line text-purple-deep hover:bg-tint"><Pencil aria-hidden="true" size={15} /></button>
+              <button type="button" onClick={() => confirmDelete(shift)} aria-label={`Delete shift on ${formatShiftDate(shift.date)}`} className="grid size-10 place-items-center rounded-full border border-line text-red-700 hover:bg-red-50"><Trash2 aria-hidden="true" size={15} /></button>
+            </div>
+          </li>
+        ))}</ul> : <div className="border-t border-line px-5 py-8 text-center sm:px-6"><p className="font-semibold">No shifts yet</p><p className="mt-1 text-sm text-muted">Add a shift to start tracking your pay.</p></div>}
+      </Card>
+      {dialogOpen && <ShiftDialog key={editingShift?.id ?? "new-shift"} shift={editingShift} onClose={() => setDialogOpen(false)} onSave={saveShift} />}
+    </div>
+  );
+}
