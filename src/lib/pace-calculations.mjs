@@ -1,5 +1,6 @@
 import { PAY_RATES } from "../config/pay-rates.js";
 import { fromCentavos, getPayrollPeriodFinancials, toCentavos } from "./payroll-periods.mjs";
+import { getSavingsGoalBalanceCentavos } from "./savings-ledger.mjs";
 
 export function roundMoney(amount) {
   if (!Number.isFinite(amount)) return 0;
@@ -75,7 +76,7 @@ export function calculateThirteenthMonthBasicPay(shifts) {
 
 export function getShiftsForYear(shifts, year) {
   const prefix = `${year}-`;
-  return shifts.filter((shift) => shift.date.startsWith(prefix));
+  return shifts.filter((shift) => typeof shift.date === "string" && shift.date.startsWith(prefix));
 }
 
 export function calculateThirteenthMonth(shifts, year, priorBasicPay) {
@@ -88,12 +89,58 @@ export function calculateThirteenthMonth(shifts, year, priorBasicPay) {
   return roundMoney((basicPay + priorBasicPay) / 12);
 }
 
+export function calculateThirteenthMonthBreakdown(shifts, year, priorBasicPay) {
+  if (!Number.isFinite(priorBasicPay) || priorBasicPay < 0) {
+    throw new RangeError("Prior basic pay must be provided as a nonnegative amount.");
+  }
+  const yearShifts = getShiftsForYear(shifts, year);
+  const monthlyCounts = Array(12).fill(0);
+  for (const shift of yearShifts) {
+    const month = Number(shift.date.slice(5, 7));
+    if (Number.isInteger(month) && month >= 1 && month <= 12) monthlyCounts[month - 1] += 1;
+  }
+  const monthlyContributions = monthlyCounts.map((shiftCount, index) => ({
+    month: index + 1,
+    shiftCount,
+    basicPay: shiftCount * PAY_RATES.thirteenthMonthBasicPerShift,
+    contribution: roundMoney((shiftCount * PAY_RATES.thirteenthMonthBasicPerShift) / 12),
+  }));
+  const priorContribution = roundMoney(priorBasicPay / 12);
+  const estimate = calculateThirteenthMonth(yearShifts, year, priorBasicPay);
+  return {
+    year,
+    monthlyContributions,
+    prePaceBasicPay: priorBasicPay,
+    prePaceContribution: priorContribution,
+    totalBasicPay: roundMoney(
+      monthlyContributions.reduce((sum, item) => sum + item.basicPay, 0) + priorBasicPay,
+    ),
+    estimate,
+    contributionTotal: roundMoney(
+      monthlyContributions.reduce((sum, item) => sum + item.contribution, priorContribution),
+    ),
+  };
+}
+
+export function getThirteenthMonthYears(shifts, priorPayByYear, currentYear) {
+  const years = [
+    ...shifts.map((shift) => Number(shift.date?.slice(0, 4))).filter(Number.isInteger),
+    ...Object.keys(priorPayByYear ?? {}).map(Number).filter(Number.isInteger),
+    currentYear,
+  ];
+  const minimum = Math.min(...years);
+  const maximum = Math.max(...years);
+  return Array.from({ length: maximum - minimum + 1 }, (_, index) => maximum - index);
+}
+
 export function calculateSavingsTotals(goals) {
   // Savings goals are summed from one collection, so the iPhone goal is counted once.
-  return goals.reduce((totals, goal) => {
-    const balance = roundMoney(goal.transactions.reduce((sum, item) => sum + (item.type === "contribution" ? item.amount : -item.amount), 0));
-    return { saved: roundMoney(totals.saved + balance), target: roundMoney(totals.target + goal.target) };
+  const totals = goals.reduce((result, goal) => {
+    result.saved += getSavingsGoalBalanceCentavos(goal);
+    if (!goal.archived) result.target += toCentavos(goal.target);
+    return result;
   }, { saved: 0, target: 0 });
+  return { saved: fromCentavos(totals.saved), target: fromCentavos(totals.target) };
 }
 
 export function getNextPayday(anchorDate, today) {

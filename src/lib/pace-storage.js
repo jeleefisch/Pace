@@ -1,14 +1,16 @@
 /*
  * Schema: version, shifts, payrollPeriods, nextPayday, pondoTransactions,
- * savingsGoals, thirteenthMonthPriorPay/year, and preferences. Periods own
- * payment history but never create Pondo or savings entries. Loads never write;
- * invalid or newer stored data is preserved rather than overwritten.
+ * savingsGoals, iphoneFinancingPlan, thirteenthMonthPriorPayByYear, and preferences.
+ * Financing withdrawals link atomically to the iPhone savings ledger. Loads
+ * never write; invalid or newer stored data is preserved rather than overwritten.
  */
 import { SHIFT_HOURS } from "../config/pay-rates.js";
-import { validatePayrollPeriods } from "./payroll-periods.mjs";
+import { validateIPhoneFinancingPlan } from "./iphone-financing.mjs";
+import { fromCentavos, toCentavos, validatePayrollPeriods } from "./payroll-periods.mjs";
+import { validatePondoTransactions, validateSavingsGoals } from "./savings-ledger.mjs";
 
 export const PACE_STORAGE_KEY = "pace-local-data-v1";
-export const CURRENT_VERSION = 2;
+export const CURRENT_VERSION = 5;
 export const PACE_STORAGE_VERSION = CURRENT_VERSION;
 
 export const DEFAULT_PACE_DATA = {
@@ -18,13 +20,94 @@ export const DEFAULT_PACE_DATA = {
   nextPayday: "",
   pondoTransactions: [],
   savingsGoals: [],
+  iphoneFinancingPlan: null,
   thirteenthMonthPriorPay: 0,
   thirteenthMonthPriorPayYear: null,
+  thirteenthMonthPriorPayByYear: {},
   preferences: { soundEffects: true, celebrations: true, animations: true },
 };
 
 const MIGRATIONS = Object.freeze({
+  // Example for a future schema: 5: (data) => ({ ...data, version: 6, newField: defaultValue }),
   1: (data) => ({ ...data, version: 2, payrollPeriods: data.payrollPeriods ?? [] }),
+  2: (data) => {
+    const year = Number.isInteger(data.thirteenthMonthPriorPayYear)
+      ? data.thirteenthMonthPriorPayYear
+      : data.thirteenthMonthPriorPayYear == null
+        ? 2026
+        : data.thirteenthMonthPriorPayYear;
+    const amount = Object.hasOwn(data, "thirteenthMonthPriorPay")
+      ? data.thirteenthMonthPriorPay
+      : 0;
+    const previousByYear = Object.hasOwn(data, "thirteenthMonthPriorPayByYear")
+      ? data.thirteenthMonthPriorPayByYear
+      : {};
+    const migratedByYear = isPlainObject(previousByYear)
+      ? { ...previousByYear, [String(year)]: amount }
+      : previousByYear;
+    return {
+      ...data,
+      version: 3,
+      thirteenthMonthPriorPay: amount,
+      thirteenthMonthPriorPayYear: year,
+      thirteenthMonthPriorPayByYear: migratedByYear,
+    };
+  },
+  3: (data) => {
+    const normalizeAmount = (amount) => Number.isFinite(amount)
+      ? fromCentavos(toCentavos(amount))
+      : amount;
+    const pondoTransactions = Array.isArray(data.pondoTransactions)
+      ? data.pondoTransactions.map((transaction) => transaction && typeof transaction === "object"
+        ? { ...transaction, amount: normalizeAmount(transaction.amount) }
+        : transaction)
+      : data.pondoTransactions;
+    const savingsGoals = Array.isArray(data.savingsGoals)
+      ? data.savingsGoals.map((goal) => {
+        if (!goal || typeof goal !== "object" || Array.isArray(goal)) return goal;
+        const transactions = Array.isArray(goal.transactions)
+          ? goal.transactions.map((transaction) => transaction && typeof transaction === "object"
+            ? { ...transaction, amount: normalizeAmount(transaction.amount) }
+            : transaction)
+          : goal.transactions;
+        const transactionNet = Array.isArray(transactions)
+          ? transactions.reduce((balance, transaction) => {
+            if (!transaction || !Number.isFinite(transaction.amount)) return balance;
+            return balance + (transaction.type === "contribution"
+              ? toCentavos(transaction.amount)
+              : transaction.type === "withdrawal"
+                ? -toCentavos(transaction.amount)
+                : 0);
+          }, 0)
+          : 0;
+        const openingBalance = Object.hasOwn(goal, "openingBalance")
+          ? normalizeAmount(goal.openingBalance)
+          : Object.hasOwn(goal, "balance") && Number.isFinite(goal.balance)
+            ? fromCentavos(toCentavos(goal.balance) - transactionNet)
+            : Object.hasOwn(goal, "balance")
+              ? goal.balance
+              : 0;
+        return {
+          ...goal,
+          target: normalizeAmount(goal.target),
+          openingBalance,
+          archived: Object.hasOwn(goal, "archived") ? goal.archived : false,
+          transactions,
+        };
+      })
+      : data.savingsGoals;
+    return {
+      ...data,
+      version: 4,
+      pondoTransactions,
+      savingsGoals,
+    };
+  },
+  4: (data) => ({
+    ...data,
+    version: 5,
+    iphoneFinancingPlan: data.iphoneFinancingPlan ?? null,
+  }),
 });
 
 function isPlainObject(value) {
@@ -39,6 +122,16 @@ function isDateKey(value) {
 }
 
 const MAX_STORED_AMOUNT = 100_000_000;
+
+function isPriorPayByYear(value) {
+  return isPlainObject(value) && Object.entries(value).every(([year, amount]) =>
+    /^(0|[1-9]\d{0,3})$/.test(year) &&
+    Number(year) <= 9999 &&
+    Number.isFinite(amount) &&
+    amount >= 0 &&
+    amount <= MAX_STORED_AMOUNT,
+  );
+}
 
 export function migratePaceData(value, migrations = MIGRATIONS) {
   if (!isPlainObject(value) || !Number.isInteger(value.version) || value.version < 0 || value.version > CURRENT_VERSION) {
@@ -73,43 +166,29 @@ export function validatePaceData(data) {
     ) ||
     !validatePayrollPeriods(data.payrollPeriods, data.shifts) ||
     typeof data.nextPayday !== "string" || (data.nextPayday !== "" && !isDateKey(data.nextPayday)) ||
-    !Array.isArray(data.pondoTransactions) ||
-    data.pondoTransactions.some((item) =>
-      !item || typeof item !== "object" || Array.isArray(item) || typeof item.id !== "string" || !item.id.trim() ||
-      !isDateKey(item.date) || !["in", "out"].includes(item.type) ||
-      !Number.isFinite(item.amount) || item.amount <= 0 || item.amount > MAX_STORED_AMOUNT || (item.note != null && (typeof item.note !== "string" || item.note.length > 160)),
-    ) ||
-    !Array.isArray(data.savingsGoals) ||
-    data.savingsGoals.some((goal) =>
-      !goal || typeof goal !== "object" || Array.isArray(goal) || typeof goal.id !== "string" || !goal.id.trim() ||
-      typeof goal.name !== "string" || !goal.name.trim() || goal.name.trim().length > 80 || !Number.isFinite(goal.target) || goal.target <= 0 || goal.target > MAX_STORED_AMOUNT ||
-      !["standard", "iphone"].includes(goal.kind) || !Array.isArray(goal.transactions) ||
-      goal.transactions.some((item) =>
-        !item || typeof item !== "object" || Array.isArray(item) || typeof item.id !== "string" || !item.id.trim() ||
-        !isDateKey(item.date) || !["contribution", "withdrawal"].includes(item.type) ||
-        !Number.isFinite(item.amount) || item.amount <= 0 || item.amount > MAX_STORED_AMOUNT || (item.note != null && (typeof item.note !== "string" || item.note.length > 160)),
-      ),
-    ) ||
-    data.savingsGoals.filter((goal) => goal.kind === "iphone").length > 1 ||
+    !validatePondoTransactions(data.pondoTransactions) ||
+    !validateSavingsGoals(data.savingsGoals) ||
+    !validateIPhoneFinancingPlan(data.iphoneFinancingPlan, data.savingsGoals) ||
     !Number.isFinite(data.thirteenthMonthPriorPay) || data.thirteenthMonthPriorPay < 0 || data.thirteenthMonthPriorPay > MAX_STORED_AMOUNT ||
     (data.thirteenthMonthPriorPayYear !== null && !Number.isInteger(data.thirteenthMonthPriorPayYear)) ||
+    !isPriorPayByYear(data.thirteenthMonthPriorPayByYear) ||
+    (data.thirteenthMonthPriorPayYear !== null &&
+      data.thirteenthMonthPriorPayByYear[String(data.thirteenthMonthPriorPayYear)] !== data.thirteenthMonthPriorPay) ||
+    (data.thirteenthMonthPriorPayYear === null && Object.keys(data.thirteenthMonthPriorPayByYear).length > 0) ||
     !isPlainObject(data.preferences) ||
     typeof data.preferences.soundEffects !== "boolean" ||
     typeof data.preferences.celebrations !== "boolean" ||
     typeof data.preferences.animations !== "boolean"
   ) return false;
 
-  const pondoBalance = data.pondoTransactions.reduce((balance, item) => balance + (item.type === "in" ? item.amount : -item.amount), 0);
-  const hasNegativeGoal = data.savingsGoals.some((goal) => goal.transactions.reduce(
-    (balance, item) => balance + (item.type === "contribution" ? item.amount : -item.amount),
-    0,
-  ) < 0);
-  return pondoBalance >= 0 && !hasNegativeGoal;
+  return true;
 }
 
 export function normalizePaceData(value) {
   if (!isPlainObject(value)) return null;
   if (Object.hasOwn(value, "preferences") && !isPlainObject(value.preferences)) return null;
+  if (value.version === CURRENT_VERSION && !Object.hasOwn(value, "thirteenthMonthPriorPayByYear")) return null;
+  if (value.version === CURRENT_VERSION && !Object.hasOwn(value, "iphoneFinancingPlan")) return null;
   const normalized = {
     ...DEFAULT_PACE_DATA,
     ...value,

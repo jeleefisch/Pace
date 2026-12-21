@@ -11,7 +11,7 @@ const contribution = (id, amount) => ({
 });
 
 function makeGoal(id, kind = "standard", transactions = [contribution(`${id}-contribution`, 100)]) {
-  return { id, kind, name: id, target: 1000, transactions };
+  return { id, kind, name: id, target: 1000, openingBalance: 0, archived: false, transactions };
 }
 
 test("reducer handles load, storage status, and shift actions without mutating prior state", () => {
@@ -55,21 +55,23 @@ test("reducer saves valid paydays and preferences and rejects invalid values", (
   assert.deepEqual(updated.preferences, preferences);
   assert.notEqual(updated.preferences, preferences);
   assert.equal(paceReducer(updated, { type: "preferences/save", preferences: { soundEffects: 1 } }), updated);
-  assert.equal(
-    paceReducer(updated, { type: "thirteenth-month/save", amount: 1200, year: 2025 }).thirteenthMonthPriorPay,
-    1200,
-  );
+  const saved2025 = paceReducer(updated, { type: "thirteenth-month/save", amount: 1200, year: 2025 });
+  const saved2026 = paceReducer(saved2025, { type: "thirteenth-month/save", amount: 500, year: 2026 });
+  assert.equal(saved2025.thirteenthMonthPriorPayByYear["2025"], 1200);
+  assert.deepEqual(saved2026.thirteenthMonthPriorPayByYear, { "2025": 1200, "2026": 500 });
+  assert.deepEqual(initialPaceState.thirteenthMonthPriorPayByYear, {});
+  assert.equal(paceReducer(updated, { type: "thirteenth-month/save", amount: 1200, year: 2025 }).thirteenthMonthPriorPay, 1200);
   assert.equal(paceReducer(updated, { type: "thirteenth-month/save", amount: -1, year: 2025 }), updated);
 });
 
 test("Pondo reducer actions preserve nonnegative balances", () => {
   const funded = paceReducer(initialPaceState, {
     type: "pondo/upsert",
-    item: { id: "in", type: "in", amount: 100 },
+    item: { id: "in", date: "2026-12-20", type: "in", amount: 100 },
   });
   const spent = paceReducer(funded, {
     type: "pondo/upsert",
-    item: { id: "out", type: "out", amount: 60 },
+    item: { id: "out", date: "2026-12-21", type: "out", amount: 60 },
   });
   assert.equal(spent.pondoTransactions.reduce((sum, item) => sum + (item.type === "in" ? item.amount : -item.amount), 0), 40);
   assert.equal(paceReducer(spent, {
@@ -114,7 +116,10 @@ test("savings reducer actions prevent negative balances and keep one iPhone goal
   });
   assert.equal(transactionDeleted.savingsGoals[0].transactions.length, 1);
   const deleted = paceReducer(saved, { type: "savings-goals/delete", id: "iphone" });
-  assert.deepEqual(deleted.savingsGoals, []);
+  assert.equal(deleted.savingsGoals.length, 1);
+  assert.equal(deleted.savingsGoals[0].archived, false);
+  assert.equal(deleted.savingsGoals[0].transactions.length, 1);
+  assert.equal(paceReducer(deleted, { type: "savings-goals/restore", id: "iphone" }), deleted);
 });
 
 test("import replacement and celebration actions are immutable", () => {
@@ -128,10 +133,12 @@ test("import replacement and celebration actions are immutable", () => {
     }],
     payrollPeriods: [],
     nextPayday: "",
-    pondoTransactions: [{ id: "fund", type: "in", amount: 50 }],
+    pondoTransactions: [{ id: "fund", date: "2026-12-21", type: "in", amount: 50 }],
     savingsGoals: [makeGoal("standard")],
+    iphoneFinancingPlan: null,
     thirteenthMonthPriorPay: 500,
     thirteenthMonthPriorPayYear: 2025,
+    thirteenthMonthPriorPayByYear: { "2025": 500 },
     preferences: { soundEffects: true, celebrations: false, animations: true },
   };
   const original = structuredClone(initialPaceState);
@@ -140,7 +147,7 @@ test("import replacement and celebration actions are immutable", () => {
   assert.deepEqual(initialPaceState, original);
   assert.equal(paceReducer(imported, {
     type: "import/replace",
-    data: { ...importedData, pondoTransactions: [{ id: "out", type: "out", amount: 1 }] },
+    data: { ...importedData, pondoTransactions: [{ id: "out", date: "2026-12-21", type: "out", amount: 1 }] },
   }), imported);
 
   const celebrating = paceReducer(imported, { type: "celebration/set", event: { id: "event-1", kind: "goal" } });

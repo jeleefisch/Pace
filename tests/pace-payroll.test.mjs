@@ -6,11 +6,13 @@ import {
   calculateShiftPay,
   calculateShiftPayBreakdown,
   calculateThirteenthMonth,
+  calculateThirteenthMonthBreakdown,
   calculateThirteenthMonthBasicPay,
+  getThirteenthMonthYears,
   getNextPayday,
   roundMoney,
 } from "../src/lib/pace-calculations.mjs";
-import { deriveDashboardData } from "../src/lib/dashboard-data.js";
+import { deriveDashboardData, getPaydayDisagreement } from "../src/lib/dashboard-data.js";
 import { initialPaceState, paceReducer } from "../src/lib/pace-reducer.mjs";
 import {
   DEFAULT_PACE_DATA,
@@ -160,4 +162,66 @@ test("legacy shifts without rate snapshots retain their recorded amount", () => 
 
   assert.equal(validatePaceData(normalized), true);
   assert.equal(legacyShift.amount, 600);
+});
+
+test("dashboard monthly earnings and shift count follow current-month dates across boundaries", () => {
+  const shifts = [
+    makeShift({ id: "feb", date: "2026-02-28", amount: 645 }),
+    makeShift({ id: "mar-first", date: "2026-03-01", amount: 600 }),
+    makeShift({ id: "mar-last", date: "2026-03-31", amount: 645 }),
+    makeShift({ id: "apr", date: "2026-04-01", amount: 600 }),
+  ];
+  const dashboard = deriveDashboardData(shifts, new Date(2026, 2, 1, 12));
+
+  assert.equal(dashboard.monthlyEarnings, 1245);
+  assert.equal(dashboard.totalShiftCount, 2);
+  assert.equal(dashboard.chart.dailyAmounts.length, 31);
+  assert.equal(dashboard.chart.dailyAmounts[30], 645);
+  assert.equal(dashboard.chart.cumulativeEarnings.at(-1), 1245);
+});
+
+test("dashboard received salary uses payment dates and keeps legacy paid shifts separate", () => {
+  const shifts = [
+    makeShift({ id: "period-paid", date: "2026-03-02", paid: true }),
+    makeShift({ id: "legacy-paid", date: "2026-03-03", shiftType: "night", paid: true, amount: 645 }),
+  ];
+  const payrollPeriods = [{
+    shiftIds: ["period-paid"],
+    payments: [
+      { date: "2026-03-10", amount: 100.01, deductions: [{ amount: 15 }] },
+      { date: "2026-02-28", amount: 500, deductions: [] },
+    ],
+  }];
+  const dashboard = deriveDashboardData(shifts, new Date(2026, 2, 12, 12), payrollPeriods);
+
+  assert.equal(dashboard.receivedSalary, 100.01);
+  assert.equal(dashboard.receivedPaymentCount, 1);
+  assert.equal(dashboard.legacyPaidShiftCount, 1);
+  assert.equal(dashboard.legacyPaidShiftSalary, 645);
+});
+
+test("13th-month breakdown assigns year-boundary shifts once and reconciles rounded contributions", () => {
+  const shifts = [
+    makeShift({ id: "prior-year", date: "2025-12-31" }),
+    makeShift({ id: "jan", date: "2026-01-01", shiftType: "night", amount: 645 }),
+    makeShift({ id: "dec", date: "2026-12-31", overtimeHours: 4 }),
+    makeShift({ id: "next-year", date: "2027-01-01" }),
+  ];
+  const breakdown = calculateThirteenthMonthBreakdown(shifts, 2026, 1200.01);
+
+  assert.equal(breakdown.monthlyContributions.length, 12);
+  assert.equal(breakdown.monthlyContributions[0].shiftCount, 1);
+  assert.equal(breakdown.monthlyContributions[0].contribution, 50);
+  assert.equal(breakdown.monthlyContributions[11].shiftCount, 1);
+  assert.equal(breakdown.prePaceContribution, 100);
+  assert.equal(breakdown.estimate, 200);
+  assert.equal(breakdown.contributionTotal, breakdown.estimate);
+  assert.deepEqual(getThirteenthMonthYears(shifts, { "2024": 20 }, 2026), [2027, 2026, 2025, 2024]);
+});
+
+test("payday disagreement is reported without replacing the 14-day setting", () => {
+  const today = new Date(2026, 2, 12, 12);
+  assert.equal(getPaydayDisagreement([{ payday: "2026-03-15" }], today, "2026-03-01"), false);
+  assert.equal(getPaydayDisagreement([{ payday: "2026-03-16" }], today, "2026-03-01"), true);
+  assert.equal(getPaydayDisagreement([{ payday: "2026-03-16" }], today, ""), false);
 });

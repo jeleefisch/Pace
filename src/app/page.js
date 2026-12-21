@@ -30,11 +30,12 @@ import {
 import { useShifts } from "@/lib/hooks/useShifts";
 import { useSavingsGoals } from "@/lib/hooks/useSavingsGoals";
 import { usePreferences } from "@/lib/hooks/usePreferences";
+import { getSavingsGoalBalance } from "@/lib/savings-ledger.mjs";
 import ShiftDialog from "@/components/work-log/ShiftDialog";
 
 const axisDate = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric" });
 
-function EarningsChart({ today, total, chart }) {
+function EarningsChart({ today, total, chart, shiftCount }) {
   const width = 560;
   const bottom = 108;
   const days = Math.max(1, chart.monthDays);
@@ -66,70 +67,72 @@ function EarningsChart({ today, total, chart }) {
             {formatMoney(total)}
           </p>
         </div>
-        <Badge>Month to date</Badge>
+        <Badge>{shiftCount ? "This month" : "No shifts this month"}</Badge>
       </div>
 
-      <figure
-        aria-label={`Cumulative earnings through ${formatLongDate(today)}: ${formatMoney(total)}`}
-        className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5"
-      >
-        <div aria-hidden="true" className="flex h-28 flex-col justify-between text-right font-mono text-xs leading-none text-muted">
-          {[3, 2, 1, 0].map((tick) => (
-            <span key={tick}>₱{formatAxisAmount(tick * chart.interval)}</span>
-          ))}
-        </div>
-        <div className="min-w-0 py-1.5 pr-1">
-          <svg
-            aria-hidden="true"
-            className="block h-[100px] w-full overflow-visible"
-            viewBox={`0 0 ${width} ${bottom}`}
-            preserveAspectRatio="none"
-          >
-            <defs>
-              <linearGradient id="pace-earnings-fill" x2="0" y2="1" gradientUnits="objectBoundingBox">
-                <stop stopColor="#b8a4df" stopOpacity=".52" />
-                <stop offset="1" stopColor="#e9def7" stopOpacity=".15" />
-              </linearGradient>
-            </defs>
-            {[0, 1, 2, 3].map((tick) => (
-              <path
-                key={tick}
-                d={`M0 ${(tick * bottom) / 3}H${width}`}
-                fill="none"
-                stroke="#ddd3e9"
-                strokeDasharray={tick === 3 ? undefined : "3 5"}
-                vectorEffect="non-scaling-stroke"
-              />
+      {shiftCount > 0 ? (
+        <figure
+          aria-label={`Monthly earnings for the month containing ${formatLongDate(today)}: ${formatMoney(total)}`}
+          className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5"
+        >
+          <div aria-hidden="true" className="flex h-28 flex-col justify-between text-right font-mono text-xs leading-none text-muted">
+            {[3, 2, 1, 0].map((tick) => (
+              <span key={tick}>₱{formatAxisAmount(tick * chart.interval)}</span>
             ))}
-            <g className="motion-safe:animate-pace-reveal">
-              <path d={`${line} V${bottom} H0 Z`} fill="url(#pace-earnings-fill)" />
-              <path
-                d={line}
-                pathLength="1"
-                fill="none"
-                stroke="#7657a6"
-                strokeWidth="2.3"
-                strokeLinecap="round"
-                vectorEffect="non-scaling-stroke"
-                className="motion-safe:animate-pace-chart-line"
-              />
-              <path
-                d={`M${end.x} ${end.y}h.01`}
-                fill="none"
-                stroke="#7657a6"
-                strokeWidth="7"
-                strokeLinecap="round"
-                vectorEffect="non-scaling-stroke"
-              />
-            </g>
-          </svg>
-        </div>
-        <div aria-hidden="true" className="col-start-2 flex justify-between gap-2 pr-1 font-mono text-xs text-muted">
-          {dateTicks.map((day) => (
-            <span key={day}>{axisDate.format(new Date(today.getFullYear(), today.getMonth(), day))}</span>
-          ))}
-        </div>
-      </figure>
+          </div>
+          <div className="min-w-0 py-1.5 pr-1">
+            <svg
+              aria-hidden="true"
+              className="block h-[100px] w-full overflow-visible"
+              viewBox={`0 0 ${width} ${bottom}`}
+              preserveAspectRatio="none"
+            >
+              <defs>
+                <linearGradient id="pace-earnings-fill" x2="0" y2="1" gradientUnits="objectBoundingBox">
+                  <stop stopColor="#b8a4df" stopOpacity=".52" />
+                  <stop offset="1" stopColor="#e9def7" stopOpacity=".15" />
+                </linearGradient>
+              </defs>
+              {[0, 1, 2, 3].map((tick) => (
+                <path
+                  key={tick}
+                  d={`M0 ${(tick * bottom) / 3}H${width}`}
+                  fill="none"
+                  stroke="#ddd3e9"
+                  strokeDasharray={tick === 3 ? undefined : "3 5"}
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))}
+              <g className="motion-safe:animate-pace-reveal">
+                <path d={`${line} V${bottom} H0 Z`} fill="url(#pace-earnings-fill)" />
+                <path
+                  d={line}
+                  pathLength="1"
+                  fill="none"
+                  stroke="#7657a6"
+                  strokeWidth="2.3"
+                  strokeLinecap="round"
+                  vectorEffect="non-scaling-stroke"
+                  className="motion-safe:animate-pace-chart-line"
+                />
+                <path
+                  d={`M${end.x} ${end.y}h.01`}
+                  fill="none"
+                  stroke="#7657a6"
+                  strokeWidth="7"
+                  strokeLinecap="round"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </g>
+            </svg>
+          </div>
+          <div aria-hidden="true" className="col-start-2 flex justify-between gap-2 pr-1 font-mono text-xs text-muted">
+            {dateTicks.map((day) => (
+              <span key={day}>{axisDate.format(new Date(today.getFullYear(), today.getMonth(), day))}</span>
+            ))}
+          </div>
+        </figure>
+      ) : <p className="mt-4 text-sm text-muted">Log a shift to see your monthly earnings.</p>}
     </Card>
   );
 }
@@ -162,21 +165,28 @@ function OverviewMetrics({ data }) {
     {
       label: "Pending Salary",
       value: formatMoney(data.pendingSalary),
-      detail: `From ${data.pendingShiftCount} work ${data.pendingShiftCount === 1 ? "shift" : "shifts"}`,
+      detail: data.pendingShiftCount
+        ? `From ${data.pendingShiftCount} work ${data.pendingShiftCount === 1 ? "shift" : "shifts"}`
+        : "No unpaid shifts",
       icon: Clock3,
       tone: "bg-tint text-purple",
     },
     {
       label: "Received Salary",
       value: formatMoney(data.receivedSalary),
-      detail: "Updated this month",
+      detail: data.receivedPaymentCount
+        ? `${data.receivedPaymentCount} actual ${data.receivedPaymentCount === 1 ? "payment" : "payments"} dated this month`
+        : "No payment records dated this month",
+      secondary: `${data.legacyPaidShiftCount} Paid ${data.legacyPaidShiftCount === 1 ? "shift" : "shifts"} with no payment date · ${formatMoney(data.legacyPaidShiftSalary)} saved amount`,
       icon: ArrowDownLeft,
       tone: "bg-blue-tint text-blue-ink",
     },
     {
-      label: "Total Shifts",
+      label: "Total Shifts This Month",
       value: data.totalShiftCount,
-      detail: `${data.weeklyShiftCount} ${data.weeklyShiftCount === 1 ? "shift" : "shifts"} this week`,
+      detail: data.weeklyShiftCount
+        ? `${data.weeklyShiftCount} ${data.weeklyShiftCount === 1 ? "shift" : "shifts"} this week`
+        : "No shifts this week",
       icon: CalendarDays,
       tone: "bg-[#f3ede2] text-[#735435]",
     },
@@ -184,7 +194,7 @@ function OverviewMetrics({ data }) {
 
   return (
     <dl aria-label="Work and pay overview" className="grid divide-y divide-line rounded-panel border border-line bg-surface shadow-panel min-[660px]:grid-cols-3 min-[660px]:divide-x min-[660px]:divide-y-0">
-      {metrics.map(({ label, value, detail, icon: Icon, tone }) => (
+      {metrics.map(({ label, value, detail, secondary, icon: Icon, tone }) => (
         <div key={label} className="min-w-0 px-5 py-4 sm:px-6">
           <dt className="flex items-center gap-2.5 text-sm font-bold leading-snug text-muted">
             <span className={`grid size-8 shrink-0 place-items-center rounded-full ${tone}`}>
@@ -194,6 +204,7 @@ function OverviewMetrics({ data }) {
           </dt>
           <dd className="mt-1.5 break-words font-display text-[2rem] font-medium leading-none tracking-[-0.03em] tabular-nums">{value}</dd>
           <dd className="mt-1 text-sm text-muted">{detail}</dd>
+          {secondary && <dd className="mt-1 text-xs leading-5 text-muted">{secondary}</dd>}
         </div>
       ))}
     </dl>
@@ -202,7 +213,7 @@ function OverviewMetrics({ data }) {
 
 function GoalCard({ goal }) {
   const Icon = goal.kind === "iphone" ? Smartphone : PiggyBank;
-  const saved = goal.transactions.reduce((sum, item) => sum + (item.type === "contribution" ? item.amount : -item.amount), 0);
+  const saved = getSavingsGoalBalance(goal);
   const percentage = goal.target > 0 ? Math.round((saved / goal.target) * 100) : 0;
   const safePercentage = Math.min(100, Math.max(0, Number.isFinite(percentage) ? percentage : 0));
   const tone = goal.kind === "iphone" ? "bg-[#edf2fa] text-blue-ink" : "bg-[#f4eef9] text-purple-deep";
@@ -236,13 +247,14 @@ function GoalCard({ goal }) {
 }
 
 function SavingsGoals({ goals }) {
+  const activeGoals = goals.filter((goal) => !goal.archived);
   return (
     <section aria-labelledby="savings-goals-title">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <h2 id="savings-goals-title" className="font-display text-[2rem] font-medium leading-none tracking-[-0.025em]">Savings goals</h2>
         <p className="text-sm text-muted">A little closer with every shift.</p>
       </div>
-      {goals.length ? <div className="grid gap-4 min-[660px]:grid-cols-2">{goals.map((goal) => <GoalCard key={goal.id} goal={goal} />)}</div> : <EmptyStatePanel icon={PiggyBank} title="Your savings goals start here." description="Create a goal to track contributions and progress alongside your shift earnings." action={<Link href="/savings" className="inline-flex min-h-10 items-center rounded-full border border-line px-4 text-sm font-bold text-purple-deep transition-[background-color,border-color,color] duration-200 hover:border-purple/35 hover:bg-tint">Create a savings goal</Link>} />}
+      {activeGoals.length ? <div className="grid gap-4 min-[660px]:grid-cols-2">{activeGoals.map((goal) => <GoalCard key={goal.id} goal={goal} />)}</div> : <EmptyStatePanel icon={PiggyBank} title="Your savings goals start here." description="Create a goal to track contributions and progress alongside your shift earnings." action={<Link href="/savings" className="inline-flex min-h-10 items-center rounded-full border border-line px-4 text-sm font-bold text-purple-deep transition-[background-color,border-color,color] duration-200 hover:border-purple/35 hover:bg-tint">Create a savings goal</Link>} />}
     </section>
   );
 }
@@ -308,15 +320,16 @@ function DashboardContent() {
     setToday(new Date());
   }, []);
   if (!today) return <DashboardLoading />;
-  const dashboard = deriveDashboardData(shifts, today, payrollPeriods);
+  const dashboard = deriveDashboardData(shifts, today, payrollPeriods, nextPayday);
   const payoutDate = getNextPayday(nextPayday, today);
 
   return (
     <div className="pace-stagger space-y-5 sm:space-y-6">
       {storageStatus === "corrupt" && <p role="alert" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Stored Pace data is malformed or from a newer version. It was left untouched, and new changes cannot be saved until the data is readable by this version.</p>}
       {storageStatus === "unavailable" && <p role="status" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Browser storage is unavailable or blocked. Changes cannot be saved here.</p>}
+      {dashboard.hasPaydayDisagreement && <p role="status" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">A payroll-period payday does not match the saved 14-day payday schedule. Neither date was changed; review Pay Periods and Settings.</p>}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
-        <EarningsChart today={today} total={dashboard.monthlyEarnings} chart={dashboard.chart} />
+        <EarningsChart today={today} total={dashboard.monthlyEarnings} chart={dashboard.chart} shiftCount={dashboard.totalShiftCount} />
         <PayoutCard amount={dashboard.pendingSalary} date={payoutDate} hasPayday={Boolean(nextPayday)} />
       </div>
       <OverviewMetrics data={dashboard} />

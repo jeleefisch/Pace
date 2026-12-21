@@ -9,6 +9,9 @@ export function useSavingsGoals() {
     storageStatus: pace.storageStatus,
     saveSavingsGoal: pace.saveSavingsGoal,
     deleteSavingsGoal: pace.deleteSavingsGoal,
+    restoreSavingsGoal: pace.restoreSavingsGoal,
+    transferSavings: pace.transferSavings,
+    undoSavingsTransfer: pace.undoSavingsTransfer,
     playSound: pace.playSound,
     celebrate: pace.celebrate,
   };

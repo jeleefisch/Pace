@@ -5,6 +5,7 @@ import {
   DEFAULT_PACE_DATA,
   PACE_STORAGE_KEY,
   migratePaceData,
+  parsePaceBackup,
   readPaceData,
   readRawPaceData,
   replacePaceData,
@@ -55,6 +56,8 @@ const validData = {
     name: "Emergency fund",
     target: 1000,
     kind: "standard",
+    openingBalance: 0,
+    archived: false,
     transactions: [{
       id: "contribution-1",
       date: "2026-12-21",
@@ -64,6 +67,7 @@ const validData = {
   }],
   thirteenthMonthPriorPay: 1200,
   thirteenthMonthPriorPayYear: 2025,
+  thirteenthMonthPriorPayByYear: { "2025": 1200 },
   preferences: { soundEffects: false, celebrations: true, animations: false },
 };
 
@@ -128,16 +132,220 @@ test("a failed storage write reports failure", () => {
   assert.equal(storage.writes, 1);
 });
 
-test("read applies injected v0-to-v2 migrations to a copy without writing", () => {
+test("read applies injected v0-to-v5 migrations to a copy without writing", () => {
   const versionZeroData = { ...validData, version: 0 };
   const storage = createStorage(JSON.stringify(versionZeroData));
   const migrations = {
     0: (data) => ({ ...data, version: 1 }),
     1: (data) => ({ ...data, version: 2, payrollPeriods: data.payrollPeriods ?? [] }),
+    2: (data) => ({ ...data, version: 3 }),
+    3: (data) => ({ ...data, version: 4 }),
+    4: (data) => ({ ...data, version: 5 }),
   };
 
   assert.deepEqual(readPaceData({ storage, migrations }), { status: "ready", ...validData });
   assert.deepEqual(migratePaceData(versionZeroData, migrations), validData);
   assert.equal(versionZeroData.version, 0);
+  assert.equal(storage.writes, 0);
+});
+
+test("v2 migration assigns unspecific prior pay to 2026 and old backups preserve it", () => {
+  const legacyData = {
+    ...DEFAULT_PACE_DATA,
+    version: 2,
+    thirteenthMonthPriorPay: 1200.25,
+    thirteenthMonthPriorPayYear: null,
+  };
+  delete legacyData.thirteenthMonthPriorPayByYear;
+  const source = createStorage(JSON.stringify(legacyData));
+  const loaded = readPaceData({ storage: source });
+
+  assert.equal(loaded.status, "ready");
+  assert.equal(loaded.thirteenthMonthPriorPay, 1200.25);
+  assert.equal(loaded.thirteenthMonthPriorPayYear, 2026);
+  assert.deepEqual(loaded.thirteenthMonthPriorPayByYear, { "2026": 1200.25 });
+  assert.equal(source.writes, 0);
+
+  const imported = parsePaceBackup(legacyData);
+  assert.equal(imported.ok, true);
+  assert.deepEqual(imported.data.thirteenthMonthPriorPayByYear, { "2026": 1200.25 });
+  const destination = createStorage();
+  assert.equal(replacePaceData(legacyData, { storage: destination }), true);
+  assert.deepEqual(readPaceData({ storage: destination }).thirteenthMonthPriorPayByYear, { "2026": 1200.25 });
+});
+
+test("v3 migration preserves balances as opening balances and older backups import", () => {
+  const legacyData = {
+    ...validData,
+    version: 3,
+    pondoTransactions: [{ id: "pondo-legacy", date: "2026-01-01", type: "in", amount: 12.345 }],
+    savingsGoals: [{
+      id: "goal-legacy",
+      name: "Legacy goal",
+      target: 1000.105,
+      balance: 220,
+      kind: "standard",
+      transactions: [{
+        id: "legacy-contribution",
+        date: "2026-01-02",
+        type: "contribution",
+        amount: 100.005,
+      }],
+    }],
+  };
+  const storage = createStorage(JSON.stringify(legacyData));
+  const loaded = readPaceData({ storage });
+
+  assert.equal(loaded.status, "ready");
+  assert.equal(loaded.pondoTransactions[0].amount, 12.35);
+  assert.equal(loaded.savingsGoals[0].target, 1000.11);
+  assert.equal(loaded.savingsGoals[0].openingBalance, 119.99);
+  assert.equal(loaded.savingsGoals[0].archived, false);
+  assert.equal(loaded.savingsGoals[0].transactions[0].amount, 100.01);
+  assert.equal(storage.writes, 0);
+
+  const parsed = parsePaceBackup(legacyData);
+  assert.equal(parsed.ok, true);
+  const destination = createStorage();
+  assert.equal(replacePaceData(legacyData, { storage: destination }), true);
+  assert.equal(readPaceData({ storage: destination }).savingsGoals[0].openingBalance, 119.99);
+});
+
+test("v5 backup import accepts a complete linked savings transfer", () => {
+  const data = {
+    ...validData,
+    savingsGoals: [
+      {
+        id: "source",
+        name: "Source",
+        target: 100,
+        kind: "standard",
+        openingBalance: 0,
+        archived: false,
+        transactions: [
+          { id: "source-fund", date: "2026-01-01", type: "contribution", amount: 50 },
+          {
+            id: "transfer-out",
+            transferId: "transfer",
+            linkedGoalId: "destination",
+            date: "2026-01-02",
+            type: "transfer-out",
+            amount: 20,
+          },
+        ],
+      },
+      {
+        id: "destination",
+        name: "Destination",
+        target: 100,
+        kind: "standard",
+        openingBalance: 0,
+        archived: false,
+        transactions: [{
+          id: "transfer-in",
+          transferId: "transfer",
+          linkedGoalId: "source",
+          date: "2026-01-02",
+          type: "transfer-in",
+          amount: 20,
+        }],
+      },
+    ],
+  };
+  const parsed = parsePaceBackup(data);
+  assert.equal(parsed.ok, true);
+  const storage = createStorage();
+  assert.equal(replacePaceData(data, { storage }), true);
+  assert.equal(readPaceData({ storage }).savingsGoals.length, 2);
+});
+
+test("v4 backups migrate with no plan and v5 imports preserve linked device payments", () => {
+  const legacyBackup = { ...validData, version: 4 };
+  delete legacyBackup.iphoneFinancingPlan;
+  const legacyStorage = createStorage(JSON.stringify(legacyBackup));
+  const migrated = readPaceData({ storage: legacyStorage });
+  assert.equal(migrated.status, "ready");
+  assert.equal(migrated.version, CURRENT_VERSION);
+  assert.equal(migrated.iphoneFinancingPlan, null);
+  assert.equal(legacyStorage.writes, 0);
+
+  const importedData = {
+    ...validData,
+    savingsGoals: [{
+      id: "iphone-goal",
+      name: "iPhone",
+      target: 1200,
+      kind: "iphone",
+      openingBalance: 0,
+      archived: false,
+      transactions: [
+        { id: "iphone-fund", date: "2026-01-01", type: "contribution", amount: 200 },
+        {
+          id: "financing-link",
+          date: "2026-01-02",
+          type: "financing-payment",
+          amount: 100,
+          financingPlanId: "plan-1",
+          financingPaymentId: "payment-1",
+        },
+      ],
+    }],
+    iphoneFinancingPlan: {
+      id: "plan-1",
+      devicePrice: 1200,
+      downPayment: 200,
+      months: 2,
+      firstDueDate: "2026-02-28",
+      interestMode: "zero-interest",
+      quotedInstallment: null,
+      fees: [{ id: "fee-1", label: "Setup", amount: 10 }],
+      payments: [{
+        id: "payment-1",
+        type: "down-payment",
+        installmentNumber: null,
+        date: "2026-01-02",
+        amount: 100,
+        note: "partial",
+        savingsTransactionId: "financing-link",
+      }],
+      savingsBufferAmount: null,
+      incomeOverride: null,
+    },
+  };
+  const parsed = parsePaceBackup(importedData);
+  assert.equal(parsed.ok, true);
+  const destination = createStorage();
+  assert.equal(replacePaceData(importedData, { storage: destination }), true);
+  const saved = readPaceData({ storage: destination });
+  assert.deepEqual(saved.iphoneFinancingPlan, importedData.iphoneFinancingPlan);
+  const exported = readRawPaceData({ storage: destination });
+  const secondDestination = createStorage();
+  assert.equal(exported.status, "ready");
+  assert.equal(replacePaceData(JSON.parse(exported.raw), { storage: secondDestination }), true);
+  assert.deepEqual(readPaceData({ storage: secondDestination }), saved);
+});
+
+test("backup import rejects negative historical balances without changing stored data", () => {
+  const invalidBackup = {
+    ...validData,
+    savingsGoals: [{
+      id: "invalid-history",
+      name: "Invalid history",
+      target: 100,
+      kind: "standard",
+      openingBalance: 0,
+      archived: false,
+      transactions: [
+        { id: "early-withdrawal", date: "2026-01-01", type: "withdrawal", amount: 50, createdAt: 1 },
+        { id: "later-deposit", date: "2026-01-02", type: "contribution", amount: 100, createdAt: 2 },
+      ],
+    }],
+  };
+  const original = JSON.stringify(validData);
+  const storage = createStorage(original);
+
+  assert.equal(parsePaceBackup(invalidBackup).ok, false);
+  assert.equal(replacePaceData(invalidBackup, { storage }), false);
+  assert.equal(storage.value, original);
   assert.equal(storage.writes, 0);
 });

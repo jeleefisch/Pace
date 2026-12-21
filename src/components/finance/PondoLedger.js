@@ -4,14 +4,13 @@ import { useMemo, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Pencil, Plus, Trash2, Wallet } from "lucide-react";
 import { usePondo } from "@/lib/hooks/usePondo";
 import { formatMoney, formatShiftDate } from "@/lib/dashboard-data";
-import { roundMoney } from "@/lib/pace-calculations.mjs";
+import { calculatePondoTotals, getPondoHistory } from "@/lib/savings-ledger.mjs";
 import Card from "@/components/ui/Card";
 import MoneyTransactionDialog from "@/components/finance/MoneyTransactionDialog";
 import EmptyStatePanel from "@/components/ui/EmptyStatePanel";
 import OrbitArt from "@/components/ui/OrbitArt";
 
 const entryLabels = [{ value: "in", label: "Money in" }, { value: "out", label: "Money out" }];
-const signedAmount = (entry) => entry.type === "in" ? entry.amount : -entry.amount;
 
 export default function PondoLedger() {
   const { pondoTransactions, pondoBalance, upsertPondoTransaction, deletePondoTransaction, storageStatus, playSound } = usePondo();
@@ -19,20 +18,8 @@ export default function PondoLedger() {
   const [editing, setEditing] = useState(null);
   const [message, setMessage] = useState("");
 
-  const totals = useMemo(() => pondoTransactions.reduce((value, item) => ({
-    moneyIn: value.moneyIn + (item.type === "in" ? item.amount : 0),
-    moneyOut: value.moneyOut + (item.type === "out" ? item.amount : 0),
-  }), { moneyIn: 0, moneyOut: 0 }), [pondoTransactions]);
-
-  const history = useMemo(() => {
-    const ordered = [...pondoTransactions]
-      .sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt ?? 0) - (b.createdAt ?? 0))
-    const result = ordered.reduce((state, item) => {
-      const runningBalance = roundMoney(state.balance + signedAmount(item));
-      return { balance: runningBalance, entries: [...state.entries, { ...item, runningBalance }] };
-    }, { balance: 0, entries: [] });
-    return result.entries.reverse();
-  }, [pondoTransactions]);
+  const totals = useMemo(() => calculatePondoTotals(pondoTransactions), [pondoTransactions]);
+  const history = useMemo(() => getPondoHistory(pondoTransactions), [pondoTransactions]);
 
   async function saveEntry(entry) {
     const accepted = await upsertPondoTransaction(entry);
@@ -46,7 +33,7 @@ export default function PondoLedger() {
 
   async function confirmDelete(entry) {
     if (!window.confirm(`Delete this ${entry.type === "in" ? "money-in" : "money-out"} entry from ${formatShiftDate(entry.date)}?`)) return;
-    if (!await deletePondoTransaction(entry.id)) setMessage("This money-in entry cannot be deleted because it would make the Pondo balance negative.");
+    if (!await deletePondoTransaction(entry.id)) setMessage("This entry cannot be deleted because it would make the Pondo balance negative at some point in the history.");
     else setMessage("");
   }
 

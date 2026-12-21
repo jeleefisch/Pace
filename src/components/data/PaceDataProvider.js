@@ -4,7 +4,8 @@ import { createContext, useContext, useEffect, useMemo, useReducer } from "react
 import { paceRepository } from "@/lib/pace-repository";
 import { initialPaceState, paceReducer } from "@/lib/pace-reducer.mjs";
 import { playPaceSound } from "@/lib/pace-effects";
-import { roundMoney } from "@/lib/pace-calculations.mjs";
+import { fromCentavos } from "@/lib/payroll-periods.mjs";
+import { getPondoBalanceCentavos } from "@/lib/savings-ledger.mjs";
 import { formatDateKey, parseLocalDate } from "@/lib/dashboard-data";
 import { parsePaceBackup } from "@/lib/pace-storage";
 
@@ -18,8 +19,10 @@ function getPersistentData(state) {
     nextPayday: state.nextPayday,
     pondoTransactions: state.pondoTransactions,
     savingsGoals: state.savingsGoals,
+    iphoneFinancingPlan: state.iphoneFinancingPlan,
     thirteenthMonthPriorPay: state.thirteenthMonthPriorPay,
     thirteenthMonthPriorPayYear: state.thirteenthMonthPriorPayYear,
+    thirteenthMonthPriorPayByYear: state.thirteenthMonthPriorPayByYear,
     preferences: state.preferences,
   };
 }
@@ -137,10 +140,7 @@ export function PaceDataProvider({ children }) {
         return persist({ type: "payday/save", value });
       },
       pondoTransactions: state.pondoTransactions,
-      pondoBalance: roundMoney(state.pondoTransactions.reduce(
-        (balance, item) => balance + (item.type === "in" ? item.amount : -item.amount),
-        0,
-      )),
+      pondoBalance: fromCentavos(getPondoBalanceCentavos(state.pondoTransactions)),
       async upsertPondoTransaction(item) {
         return persist({ type: "pondo/upsert", item });
       },
@@ -149,17 +149,40 @@ export function PaceDataProvider({ children }) {
         return persist({ type: "pondo/delete", id });
       },
       savingsGoals: state.savingsGoals,
+      iphoneFinancingPlan: state.iphoneFinancingPlan,
+      async saveIPhoneFinancingPlan(plan) {
+        return persist({ type: "iphone-financing/save-plan", plan });
+      },
+      async saveIPhoneFinancingSettings(settings) {
+        return persist({ type: "iphone-financing/save-settings", ...settings });
+      },
+      async addIPhoneFinancingPayment(payment, fromSavings) {
+        return persist({ type: "iphone-financing/payment-add", payment, fromSavings });
+      },
+      async undoIPhoneFinancingPayment(paymentId) {
+        return persist({ type: "iphone-financing/payment-undo", paymentId });
+      },
       async saveSavingsGoal(goal) {
         return persist({ type: "savings-goals/save", goal });
       },
       async deleteSavingsGoal(id) {
         return persist({ type: "savings-goals/delete", id });
       },
+      async restoreSavingsGoal(id) {
+        return persist({ type: "savings-goals/restore", id });
+      },
+      async transferSavings(transfer) {
+        return persist({ type: "savings-transfers/create", transfer });
+      },
+      async undoSavingsTransfer(transferId) {
+        return persist({ type: "savings-transfers/delete", transferId });
+      },
       async saveThirteenthMonthPriorPay(amount, year) {
         return persist({ type: "thirteenth-month/save", amount, year });
       },
       thirteenthMonthPriorPay: state.thirteenthMonthPriorPay,
       thirteenthMonthPriorPayYear: state.thirteenthMonthPriorPayYear,
+      thirteenthMonthPriorPayByYear: state.thirteenthMonthPriorPayByYear,
     };
   }, [state]);
 

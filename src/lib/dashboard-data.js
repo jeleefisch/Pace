@@ -5,6 +5,7 @@ import {
   roundMoney,
   sumShiftEarnings,
 } from "./pace-calculations.mjs";
+import { fromCentavos, toCentavos } from "./payroll-periods.mjs";
 
 const NICE_INTERVAL_STEPS = [1, 2, 2.5, 5, 10];
 
@@ -35,14 +36,32 @@ function niceChartInterval(total) {
   return Number.isFinite(interval) && interval > 0 ? interval : 1000;
 }
 
-export function deriveDashboardData(shifts, today, payrollPeriods = []) {
+export function deriveDashboardData(shifts, today, payrollPeriods = [], nextPayday = "") {
   const todayKey = dateKey(today);
   const monthPrefix = todayKey.slice(0, 7);
   const monthShifts = shifts.filter(
     (shift) => typeof shift.date === "string" && shift.date.startsWith(monthPrefix),
   );
   const pendingShifts = shifts.filter((shift) => !shift.paid);
-  const receivedShifts = monthShifts.filter((shift) => shift.paid);
+  const periodShiftIdsWithPayments = new Set(
+    payrollPeriods
+      .filter((period) => period.payments.length > 0)
+      .flatMap((period) => period.shiftIds),
+  );
+  const legacyPaidShifts = monthShifts.filter(
+    (shift) => shift.paid && !periodShiftIdsWithPayments.has(shift.id),
+  );
+  const receivedPaymentCentavos = payrollPeriods.reduce(
+    (total, period) => total + period.payments.reduce(
+      (periodTotal, payment) => periodTotal + (
+        typeof payment.date === "string" && payment.date.startsWith(monthPrefix)
+          ? toCentavos(payment.amount)
+          : 0
+      ),
+      0,
+    ),
+    0,
+  );
   const weekStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
   const weekStartKey = dateKey(weekStart);
@@ -50,7 +69,8 @@ export function deriveDashboardData(shifts, today, payrollPeriods = []) {
     (shift) =>
       typeof shift.date === "string" && shift.date >= weekStartKey && shift.date <= todayKey,
   ).length;
-  const dailyAmounts = calculateDailyShiftEarnings(monthShifts, today.getDate());
+  const monthDays = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  const dailyAmounts = calculateDailyShiftEarnings(monthShifts, monthDays);
   let runningTotal = 0;
   const cumulativeEarnings = dailyAmounts.map((amount) => {
     runningTotal = roundMoney(runningTotal + amount);
@@ -61,14 +81,23 @@ export function deriveDashboardData(shifts, today, payrollPeriods = []) {
     monthlyEarnings,
     pendingSalary: calculatePayoutEstimate(shifts, payrollPeriods),
     pendingShiftCount: pendingShifts.length,
-    receivedSalary: sumShiftEarnings(receivedShifts),
-    totalShiftCount: shifts.length,
+    receivedSalary: fromCentavos(receivedPaymentCentavos),
+    receivedPaymentCount: payrollPeriods.reduce(
+      (total, period) => total + period.payments.filter(
+        (payment) => typeof payment.date === "string" && payment.date.startsWith(monthPrefix),
+      ).length,
+      0,
+    ),
+    legacyPaidShiftCount: legacyPaidShifts.length,
+    legacyPaidShiftSalary: sumShiftEarnings(legacyPaidShifts),
+    totalShiftCount: monthShifts.length,
     weeklyShiftCount,
+    hasPaydayDisagreement: getPaydayDisagreement(payrollPeriods, today, nextPayday),
     chart: {
       dailyAmounts,
       cumulativeEarnings,
       interval: niceChartInterval(monthlyEarnings),
-      monthDays: today.getDate(),
+      monthDays,
     },
     recentShifts: [...shifts]
       .filter((shift) => typeof shift.date === "string")
@@ -78,6 +107,23 @@ export function deriveDashboardData(shifts, today, payrollPeriods = []) {
 }
 
 export { getNextPayday };
+
+function dayNumber(dateKeyValue) {
+  const [year, month, day] = dateKeyValue.split("-").map(Number);
+  return Date.UTC(year, month - 1, day) / 86_400_000;
+}
+
+export function getPaydayDisagreement(payrollPeriods, today, anchorDate) {
+  if (!anchorDate) return false;
+  const expectedDate = getNextPayday(anchorDate, today);
+  if (!expectedDate) return false;
+  const anchorKey = dateKey(parseLocalDate(anchorDate));
+  const anchorDay = dayNumber(anchorKey);
+  return payrollPeriods.some((period) =>
+    typeof period.payday === "string" &&
+    (dayNumber(period.payday) - anchorDay) % 14 !== 0,
+  );
+}
 
 export function formatMoney(amount) {
   const safeAmount = validAmount(amount);

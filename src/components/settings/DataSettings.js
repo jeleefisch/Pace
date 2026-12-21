@@ -19,7 +19,7 @@ function downloadText(name, text) {
 
 export default function DataSettings() {
   const { storageStatus, storageReason } = useStorageStatus();
-  const { importPaceData, shifts, payrollPeriods, nextPayday, pondoTransactions, savingsGoals, thirteenthMonthPriorPay, thirteenthMonthPriorPayYear, preferences } = usePaceData();
+  const { importPaceData, shifts, payrollPeriods, nextPayday, pondoTransactions, savingsGoals, thirteenthMonthPriorPay, thirteenthMonthPriorPayYear, thirteenthMonthPriorPayByYear, preferences } = usePaceData();
   const fileInput = useRef(null);
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(null);
@@ -50,6 +50,7 @@ export default function DataSettings() {
       savingsGoals,
       thirteenthMonthPriorPay,
       thirteenthMonthPriorPayYear,
+      thirteenthMonthPriorPayByYear,
       preferences,
     };
     downloadText("pace-backup-" + getDeviceDateKey() + ".json", JSON.stringify(normalized, null, 2));
