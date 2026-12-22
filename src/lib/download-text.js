@@ -1,4 +1,53 @@
-export function downloadText(name, text) {
+import { Capacitor } from "@capacitor/core";
+import { Directory, Filesystem } from "@capacitor/filesystem";
+import { Share } from "@capacitor/share";
+
+function safeFileName(name) {
+  return name.replace(/[^a-zA-Z0-9._-]/g, "_");
+}
+
+export async function downloadText(name, text, { safety = false } = {}) {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const result = await Filesystem.writeFile({
+        path: safeFileName(name),
+        data: text,
+        directory: Directory.Documents,
+        encoding: "utf8",
+        recursive: true,
+      });
+      try {
+        await Share.share({
+          title: name,
+          text: name,
+          url: result.uri,
+          dialogTitle: "Save or share Pace data",
+        });
+      } catch {
+        // The file is already safely written to Documents even if sharing is dismissed.
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  if (safety) {
+    try {
+      if (!window.showSaveFilePicker) return false;
+      const handle = await window.showSaveFilePicker({
+        suggestedName: name,
+        types: [{ description: "JSON backup", accept: { "application/json": [".json"] } }],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(new Blob([text], { type: "application/json" }));
+      await writable.close();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   try {
     const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     const link = document.createElement("a");

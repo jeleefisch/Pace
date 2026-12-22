@@ -37,7 +37,7 @@ export default function DataSettings() {
             ? "Stored data was written by a newer Pace version. It is left untouched and cannot be edited here."
             : "Stored data is malformed. It is left untouched and cannot be edited here.";
 
-  function exportBackup() {
+  async function exportBackup() {
     const current = readPaceData();
     if (current.status !== "ready" && current.status !== "missing") {
       setMessage("Backup export is unavailable because the stored data could not be read. Existing data was left untouched.");
@@ -57,7 +57,7 @@ export default function DataSettings() {
       thirteenthMonthPriorPayByYear,
       preferences,
     };
-    if (!downloadText("pace-backup-" + getDeviceDateKey() + ".json", JSON.stringify(normalized, null, 2))) {
+    if (!await downloadText("pace-backup-" + getDeviceDateKey() + ".json", JSON.stringify(normalized, null, 2))) {
       setMessage("Backup export failed. No data was changed.");
       return;
     }
@@ -89,7 +89,7 @@ export default function DataSettings() {
       setMessage("Backup not imported: browser storage is unavailable, so Pace cannot confirm or replace the current data safely.");
       return;
     }
-    if (raw.status === "ready" && !downloadText("pace-raw-safety-" + getDeviceDateKey() + ".json", raw.raw)) {
+    if (raw.status === "ready" && !await downloadText("pace-raw-safety-" + getDeviceDateKey() + ".json", raw.raw, { safety: true })) {
       setMessage("Safety backup download failed. Current data was not replaced.");
       return;
     }
@@ -118,7 +118,7 @@ export default function DataSettings() {
     const backup = raw.status === "ready"
       ? raw.raw
       : JSON.stringify(DEFAULT_PACE_DATA, null, 2);
-    if (!downloadText("pace-backup-before-reset-" + getDeviceDateKey() + ".json", backup)) {
+    if (!await downloadText("pace-backup-before-reset-" + getDeviceDateKey() + ".json", backup, { safety: true })) {
       setMessage("Backup download failed. Pace data was not reset.");
       return;
     }
@@ -153,7 +153,7 @@ export default function DataSettings() {
       <input ref={fileInput} type="file" accept="application/json,.json" tabIndex={-1} onChange={selectBackup} className="sr-only" aria-label="Choose Pace backup JSON file" />
     </div>
     {pending && <div className="mt-4 rounded-control border border-line bg-paper p-4"><h3 className="text-sm font-bold">Backup summary</h3><ul className="mt-2 grid gap-1 text-sm text-muted sm:grid-cols-2 sm:grid-cols-4"><li>{pending.shifts.length} shifts</li><li>{pending.payrollPeriods.length} payroll periods</li><li>{pending.pondoTransactions.length} Pondo entries</li><li>{pending.savingsGoals.length} savings goals</li><li>{pending.iphoneFinancingPlan?.payments.length ?? 0} iPhone payments</li><li>{pending.payRateHistory.length} rate history entries</li></ul><p className="mt-3 text-sm leading-5 text-muted">Import will replace the current Pace data. A raw safety copy will download before replacement.</p><button type="button" onClick={replaceBackup} className="mt-3 min-h-11 rounded-full border border-red-300 bg-red-50 px-4 text-sm font-bold text-red-800 hover:bg-red-100">Replace current data…</button></div>}
-    <button type="button" onClick={() => { const raw = readRawPaceData(); if (raw.status !== "ready") setMessage(raw.status === "missing" ? "There is no stored Pace data to download yet." : "Browser storage is unavailable or blocked."); else { downloadText("pace-local-data-v1.json", raw.raw); setMessage("Raw stored data downloaded."); } }} disabled={storageStatus === "loading" || storageStatus === "missing" || storageStatus === "unavailable"} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-bold text-purple-deep transition-colors hover:bg-tint disabled:cursor-not-allowed disabled:opacity-50"><Download aria-hidden="true" size={16} />Download raw stored data</button>
+    <button type="button" onClick={async () => { const raw = readRawPaceData(); if (raw.status !== "ready") setMessage(raw.status === "missing" ? "There is no stored Pace data to download yet." : "Browser storage is unavailable or blocked."); else if (!await downloadText("pace-local-data-v1.json", raw.raw)) setMessage("Raw data export failed. No data was changed."); else setMessage("Raw stored data downloaded."); }} disabled={storageStatus === "loading" || storageStatus === "missing" || storageStatus === "unavailable"} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-bold text-purple-deep transition-colors hover:bg-tint disabled:cursor-not-allowed disabled:opacity-50"><Download aria-hidden="true" size={16} />Download raw stored data</button>
     {message && <p role="status" aria-live="polite" className="mt-3 text-sm leading-6 text-muted">{message}</p>}
     <button type="button" onClick={beginReset} disabled={storageStatus === "loading" || storageStatus === "unavailable"} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border border-red-300 bg-surface px-4 text-sm font-bold text-red-700 hover:bg-red-50 disabled:opacity-50"><RotateCcw aria-hidden="true" size={16} />Reset Pace data…</button>
     <p className="mt-3 border-t border-line pt-4 text-xs leading-5 text-muted">Reset downloads a backup first, then clears only Pace&apos;s local data after you type RESET.</p>

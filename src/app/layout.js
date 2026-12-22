@@ -1,23 +1,28 @@
-import { DM_Mono, Manrope, Newsreader } from "next/font/google";
+import localFont from "next/font/local";
 import AppShell from "@/components/layout/AppShell";
 import { PaceDataProvider } from "@/components/data/PaceDataProvider";
 import { ConfirmDialogProvider } from "@/components/ui/ConfirmDialogProvider";
 import "./globals.css";
 
-const manrope = Manrope({
+const manrope = localFont({
+  src: "../../public/fonts/manrope-latin.woff2",
   variable: "--font-manrope",
-  subsets: ["latin"],
+  display: "swap",
 });
 
-const newsreader = Newsreader({
+const newsreader = localFont({
+  src: "../../public/fonts/newsreader-latin.woff2",
   variable: "--font-newsreader",
-  subsets: ["latin"],
+  display: "swap",
 });
 
-const dmMono = DM_Mono({
+const dmMono = localFont({
+  src: [
+    { path: "../../public/fonts/dm-mono-regular-latin.woff2", weight: "400", style: "normal" },
+    { path: "../../public/fonts/dm-mono-medium-latin.woff2", weight: "500", style: "normal" },
+  ],
   variable: "--font-dm-mono",
-  weight: ["400", "500"],
-  subsets: ["latin"],
+  display: "swap",
 });
 
 export const metadata = {
@@ -28,6 +33,10 @@ export const metadata = {
     icon: "/pace-favicon.png",
     apple: "/pace-icon-180.png",
   },
+};
+
+export const viewport = {
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }) {
