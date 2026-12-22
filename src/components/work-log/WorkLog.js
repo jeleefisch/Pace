@@ -12,6 +12,7 @@ import Badge from "@/components/ui/Badge";
 import Card from "@/components/ui/Card";
 import ShiftDialog from "@/components/work-log/ShiftDialog";
 import EmptyStatePanel from "@/components/ui/EmptyStatePanel";
+import PaceSelect from "@/components/ui/PaceSelect";
 import { useConfirmDialog } from "@/components/ui/ConfirmDialogProvider";
 
 export default function WorkLog() {
@@ -149,38 +150,32 @@ export default function WorkLog() {
       {storageStatus === "corrupt" && <p role="alert" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Stored Pace data is malformed or from a newer version. It was left untouched, and new shifts cannot be saved until the data is readable by this version.</p>}
       {storageStatus === "unavailable" && <p role="status" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Browser storage is unavailable or blocked. Changes cannot be saved here.</p>}
       {saveError && <p role="alert" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">{saveError}</p>}
-      <Card className="overflow-hidden">
+      <Card className="overflow-hidden bg-paper">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-5 sm:px-6">
-          <div><h2 className="font-display text-2xl font-medium">Work Shifts</h2><p className="mt-1 text-sm text-muted">Add and manage your 8-hour shifts.</p></div>
-          <button type="button" disabled={storageStatus === "loading"} onClick={openAdd} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-purple-deep disabled:cursor-wait disabled:opacity-60"><Plus aria-hidden="true" size={17} />Add Shift</button>
+          <div><h2 className="font-display text-2xl font-medium tracking-tight">Work Shifts</h2><p className="mt-1 text-sm text-muted">Add and manage your 8-hour shifts.</p></div>
+          <button type="button" disabled={storageStatus === "loading"} onClick={openAdd} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 text-sm font-bold text-white shadow-sm transition-[translate,box-shadow,filter] duration-200 ease-pace hover:-translate-y-0.5 hover:shadow-lift hover:brightness-110 active:translate-y-0 active:scale-[.98] disabled:cursor-wait disabled:opacity-60"><Plus aria-hidden="true" size={17} />Add Shift</button>
         </div>
-        <div className="grid gap-3 border-t border-line px-5 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:px-6">
-          <label htmlFor="work-log-month-filter" className="grid gap-1.5 text-xs font-bold text-muted">Month
-            <select id="work-log-month-filter" value={selectedMonth} onChange={(event) => setMonthFilter(event.target.value)} className="min-h-10 rounded-control border border-line bg-surface px-3 text-sm font-normal text-ink">
-              <option value="all">All</option>
-              {monthOptions.map((month) => {
-                const [year, monthNumber] = month.split("-").map(Number);
-                const label = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric" }).format(new Date(year, monthNumber - 1, 1, 12));
-                return <option key={month} value={month}>{label}</option>;
-              })}
-            </select>
-          </label>
-          <label htmlFor="work-log-payment-filter" className="grid gap-1.5 text-xs font-bold text-muted">Payment status
-            <select id="work-log-payment-filter" value={paymentFilter} onChange={(event) => setPaymentFilter(event.target.value)} className="min-h-10 rounded-control border border-line bg-surface px-3 text-sm font-normal text-ink">
-              <option value="all">All</option>
-              <option value="unpaid">Unpaid</option>
-              <option value="paid">Paid</option>
-            </select>
-          </label>
-          <p role="status" className="text-sm text-muted sm:col-span-2">{orderedShifts.length} {orderedShifts.length === 1 ? "shift" : "shifts"} · {formatMoney(selectedTotal)} total</p>
+        <div className="grid gap-3 border-y border-line bg-(image:--pace-pearl) px-5 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:px-6">
+          <PaceSelect id="work-log-month-filter" label="Month" value={selectedMonth} onChange={setMonthFilter} options={[
+            { value: "all", label: "All" },
+            ...monthOptions.map((month) => {
+              const [year, monthNumber] = month.split("-").map(Number);
+              const label = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric" }).format(new Date(year, monthNumber - 1, 1, 12));
+              return { value: month, label };
+            }),
+          ]} />
+          <PaceSelect id="work-log-payment-filter" label="Payment status" value={paymentFilter} onChange={setPaymentFilter} options={[
+            { value: "all", label: "All" }, { value: "unpaid", label: "Unpaid" }, { value: "paid", label: "Paid" },
+          ]} />
+          <p role="status" className="text-sm font-semibold tabular-nums text-muted sm:col-span-2">{orderedShifts.length} {orderedShifts.length === 1 ? "shift" : "shifts"} · {formatMoney(selectedTotal)} total</p>
         </div>
         {orderedShifts.length ? <ul>{orderedShifts.map((shift) => {
           const warnings = getShiftRowWarnings(shift);
           const assignedPeriod = getPayrollPeriodForShift(payrollPeriods, shift.id);
           const paymentLocked = hasPayrollPayments(assignedPeriod);
           return (
-          <li key={shift.id} className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-4 sm:flex-nowrap sm:px-6">
-            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-tint text-purple"><CalendarDays aria-hidden="true" size={17} /></span>
+          <li key={shift.id} className="flex flex-wrap items-center gap-3 border-t border-line/80 px-5 py-4 transition-colors hover:bg-surface/70 sm:flex-nowrap sm:px-6">
+            <span className="grid size-10 shrink-0 place-items-center rounded-2xl border border-line/70 bg-surface text-purple shadow-sm"><CalendarDays aria-hidden="true" size={17} /></span>
             <div className="min-w-0 flex-1">
               <p className="font-bold">{formatShiftDate(shift.date)}</p>
               <p className="text-sm text-muted">{formatShiftWeekday(shift.date)} · {shift.shiftType === "night" ? "Night" : "Day"} · {SHIFT_HOURS} hours · {Number.isFinite(shift.overtimeHours) ? shift.overtimeHours : "OT hours not saved"} OT hours</p>
@@ -195,7 +190,7 @@ export default function WorkLog() {
           </li>
           );
         })}</ul> : shifts.length
-          ? <div className="border-t border-line p-3 sm:p-4"><EmptyStatePanel icon={CalendarDays} title="No shifts match these filters." description="Change the month or payment status to see other shifts." action={<button type="button" onClick={() => { setMonthFilter("all"); setPaymentFilter("all"); }} className="inline-flex min-h-10 items-center rounded-full border border-line px-4 text-sm font-bold text-purple-deep hover:bg-tint">Clear filters</button>} className="shadow-none" /></div>
+          ? <div className="border-t border-line p-4 sm:p-5"><EmptyStatePanel icon={CalendarDays} title="No shifts match these filters." description="Change the month or payment status to see other shifts." action={<button type="button" onClick={() => { setMonthFilter("all"); setPaymentFilter("all"); }} className="inline-flex min-h-10 items-center rounded-full border border-line bg-surface px-4 text-sm font-bold text-purple-deep transition-colors hover:bg-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple">Clear filters</button>} className="border-dashed bg-(image:--pace-pearl) shadow-none" /></div>
           : <div className="border-t border-line p-3 sm:p-4"><EmptyStatePanel icon={CalendarDays} title="Start your work log." description="Add a day or night shift and Pace will keep your applied rates and pay together here." className="shadow-none" /></div>}
       </Card>
       {deletedShifts.length > 0 && <div aria-live="polite" className="fixed right-4 bottom-4 z-50 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2">

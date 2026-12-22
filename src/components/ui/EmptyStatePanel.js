@@ -2,7 +2,7 @@ import OrbitArt from "@/components/ui/OrbitArt";
 
 export default function EmptyStatePanel({ icon: Icon, title, description, action, className = "" }) {
   return (
-    <section className={`grid min-h-[210px] min-w-0 overflow-hidden rounded-panel border border-line bg-surface shadow-panel transition-[translate,box-shadow,border-color] duration-250 ease-pace [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-lift motion-safe:[@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-0.5 md:grid-cols-[1fr_.62fr] ${className}`}>
+    <section className={`grid min-h-[210px] min-w-0 overflow-hidden rounded-panel border border-line bg-surface shadow-panel md:grid-cols-[1fr_.62fr] ${className}`}>
       <div className="flex flex-col items-start justify-center px-5 py-6 sm:px-7">
         <span className="inline-flex items-center gap-2 rounded-full bg-selection px-3 py-1.5 text-xs font-bold text-purple-deep"><span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />Nothing here yet</span>
         <h3 className="mt-4 font-display text-2xl font-medium leading-tight tracking-tight">{title}</h3>

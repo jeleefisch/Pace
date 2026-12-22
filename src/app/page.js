@@ -173,7 +173,7 @@ function EarningsChart({ today, total, chart, shiftCount, animations, counterKey
 
 function PayoutCard({ amount, date, hasPayday, animations, counterKey }) {
   return (
-    <section className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-panel border border-[#5f5085] bg-[#382b50] bg-pace-velvet p-5 text-white shadow-panel transition-[translate,box-shadow,border-color] duration-250 ease-pace [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-lift motion-safe:[@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-0.5 sm:p-6">
+    <section className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-panel border border-[#5f5085] bg-[#382b50] bg-pace-velvet p-5 text-white shadow-panel sm:p-6">
       <OrbitArt className="absolute -right-9 -bottom-12 -z-10 w-[min(104%,20rem)] text-[#c7b9ec]/42 motion-safe:animate-pace-orbit lg:-right-12 lg:w-[min(120%,22rem)]" />
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-extrabold">Unpaid shifts total</h2>
@@ -262,7 +262,7 @@ function GoalCard({ goal, animations, counterKey }) {
     : "bg-linear-to-r from-[#6c4b9c] via-[#8669b6] to-[#8a93cb]";
 
   return (
-    <section className={`group min-w-0 rounded-panel border border-line p-5 transition-[translate,box-shadow,border-color] duration-250 ease-pace [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-lift motion-safe:[@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-0.5 sm:px-6 ${tone}`}>
+    <section className={`min-w-0 rounded-panel border border-line p-5 sm:px-6 ${tone}`}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h3 className="flex items-center gap-2 text-sm font-extrabold">
           <Icon aria-hidden="true" size={17} />

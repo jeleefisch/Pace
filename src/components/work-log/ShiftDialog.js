@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { PAY_RATES, SHIFT_HOURS } from "@/config/pay-rates";
 import { formatDateKey, formatMoney, formatShiftDate, getDeviceDateKey, parseLocalDate } from "@/lib/dashboard-data";
-import DatePickerField from "@/components/ui/DatePickerField";
+import PaceDate from "@/components/ui/PaceDate";
 import { calculateShiftPayBreakdown } from "@/lib/pace-calculations.mjs";
 import { getAppliedRates, getPayRatesForDate } from "@/lib/pay-rate-history.mjs";
 import { detectShiftDateConflicts } from "@/lib/work-log.mjs";
@@ -120,20 +120,20 @@ export default function ShiftDialog({ shift = null, existingShifts = [], payRate
       aria-labelledby="shift-dialog-title"
       onClose={onClose}
       onClick={(event) => { if (event.target === dialog.current) onClose(); }}
-      className="fixed inset-0 m-auto max-h-[min(92dvh,48rem)] w-[calc(100%-1rem)] max-w-lg overflow-y-auto rounded-panel border border-line bg-surface p-0 text-ink shadow-panel backdrop:bg-ink/40 sm:w-[calc(100%-2rem)]"
+      className="fixed inset-0 m-auto max-h-[min(92dvh,48rem)] w-[calc(100%-1rem)] max-w-lg overflow-y-auto rounded-panel border border-line bg-paper p-0 text-ink shadow-lift backdrop:bg-ink/40 sm:w-[calc(100%-2rem)]"
     >
       <div className="p-5 sm:p-6">
-        <div className="flex items-start justify-between gap-3">
+        <div className="-mx-5 -mt-5 mb-5 flex items-start justify-between gap-3 border-b border-line bg-(image:--pace-pearl) px-5 py-5 sm:-mx-6 sm:-mt-6 sm:px-6">
           <div>
             <h2 id="shift-dialog-title" className="font-display text-2xl font-medium">{isEditing ? "Edit Shift" : "Add Shift"}</h2>
             <p className="mt-1 text-sm leading-5 text-muted">Each shift is {SHIFT_HOURS} hours. Night shifts count on their start date.</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close shift dialog" className="grid size-10 shrink-0 place-items-center rounded-full border border-line hover:bg-tint"><X aria-hidden="true" size={18} /></button>
+          <button type="button" onClick={onClose} aria-label="Close shift dialog" className="grid size-10 shrink-0 place-items-center rounded-full border border-line bg-surface/80 transition-colors hover:bg-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple"><X aria-hidden="true" size={18} /></button>
         </div>
 
         <form onSubmit={submit} className="mt-5 space-y-4">
           <div>
-            <DatePickerField id="shift-date" label="Work date" value={date} required onChange={(value) => { setDate(value); setError(""); setDuplicateConfirmed(false); }} />
+            <PaceDate id="shift-date" label="Work date" value={date} required onChange={(value) => { setDate(value); setError(""); setDuplicateConfirmed(false); }} />
             <div className="mt-2 flex gap-2">
             <button type="button" onClick={() => { setDate(getDeviceDateKey()); setError(""); setDuplicateConfirmed(false); }} className="min-h-9 rounded-full border border-line px-4 text-xs font-bold text-purple-deep hover:bg-tint">Today</button>
             <button type="button" onClick={() => { setDate(getYesterdayKey()); setError(""); setDuplicateConfirmed(false); }} className="min-h-9 rounded-full border border-line px-4 text-xs font-bold text-purple-deep hover:bg-tint">Yesterday</button>
@@ -144,7 +144,7 @@ export default function ShiftDialog({ shift = null, existingShifts = [], payRate
             <legend className="mb-2 text-sm font-bold">Shift type</legend>
             <div className="grid grid-cols-2 gap-2">
               {["day", "night"].map((type) => (
-                <button key={type} type="button" aria-pressed={shiftType === type} onClick={() => { setShiftType(type); setError(""); setDuplicateConfirmed(false); }} className={`min-h-11 rounded-control border px-3 text-sm font-bold capitalize transition-colors ${shiftType === type ? "border-purple bg-tint text-purple-deep" : "border-line bg-surface text-muted hover:bg-tint"}`}>
+              <button key={type} type="button" aria-pressed={shiftType === type} onClick={() => { setShiftType(type); setError(""); setDuplicateConfirmed(false); }} className={`min-h-11 rounded-control border px-3 text-sm font-bold capitalize transition-[translate,background-color,border-color,box-shadow] duration-200 ease-pace motion-safe:active:scale-[.98] ${shiftType === type ? "border-purple bg-selection text-purple-deep shadow-sm" : "border-line bg-surface text-muted hover:bg-tint"}`}>
                   {type} · {(() => {
                     const rate = shift && shift.date === date && shift.shiftType === type && Number.isFinite(shift.appliedRate)
                       ? shift.appliedRate
@@ -182,7 +182,7 @@ export default function ShiftDialog({ shift = null, existingShifts = [], payRate
           {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
           <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
             <button type="button" onClick={onClose} className="min-h-11 rounded-full border border-line px-5 text-sm font-bold hover:bg-tint">Cancel</button>
-            <button type="submit" disabled={!validOvertime || !selectedRates || missingOvertimeRate} className="min-h-11 rounded-full bg-accent px-5 text-sm font-bold text-white hover:bg-purple-deep disabled:cursor-not-allowed disabled:opacity-50">{conflicts.sameType && duplicateConfirmed ? "Save anyway" : isEditing ? "Save changes" : "Save shift"}</button>
+            <button type="submit" disabled={!validOvertime || !selectedRates || missingOvertimeRate} className="min-h-11 rounded-full bg-accent bg-(image:--pace-action) px-5 text-sm font-bold text-white shadow-sm transition-[translate,box-shadow,filter] duration-200 ease-pace hover:-translate-y-0.5 hover:shadow-lift hover:brightness-110 active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50">{conflicts.sameType && duplicateConfirmed ? "Save anyway" : isEditing ? "Save changes" : "Save shift"}</button>
           </div>
         </form>
       </div>

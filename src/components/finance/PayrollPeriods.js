@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarDays, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, CircleDollarSign, Plus, Trash2, Undo2 } from "lucide-react";
 import { usePayrollPeriods } from "@/lib/hooks/usePayrollPeriods";
 import { formatMoney, formatShiftDate } from "@/lib/dashboard-data";
 import { roundMoney } from "@/lib/pace-calculations.mjs";
@@ -13,7 +13,8 @@ import {
 } from "@/lib/payroll-periods.mjs";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
-import DatePickerField from "@/components/ui/DatePickerField";
+import PaceDate from "@/components/ui/PaceDate";
+import PaceSelect from "@/components/ui/PaceSelect";
 import EmptyStatePanel from "@/components/ui/EmptyStatePanel";
 import { useConfirmDialog } from "@/components/ui/ConfirmDialogProvider";
 
@@ -237,9 +238,9 @@ export default function PayrollPeriods() {
           </div>
         </div>
         <form onSubmit={submitPeriod} className="mt-5 grid min-w-0 gap-4 sm:grid-cols-2">
-          <DatePickerField id="pay-period-start" label="Start date" value={periodDraft.startDate} required onChange={(value) => setPeriodDraft((current) => ({ ...current, startDate: value }))} />
-          <DatePickerField id="pay-period-end" label="End date" value={periodDraft.endDate} required onChange={(value) => setPeriodDraft((current) => ({ ...current, endDate: value }))} />
-          <DatePickerField id="pay-period-payday" label="Payday" value={periodDraft.payday} required onChange={(value) => setPeriodDraft((current) => ({ ...current, payday: value }))} />
+          <PaceDate id="pay-period-start" label="Start date" value={periodDraft.startDate} required onChange={(value) => setPeriodDraft((current) => ({ ...current, startDate: value }))} />
+          <PaceDate id="pay-period-end" label="End date" value={periodDraft.endDate} required onChange={(value) => setPeriodDraft((current) => ({ ...current, endDate: value }))} />
+          <PaceDate id="pay-period-payday" label="Payday" value={periodDraft.payday} required onChange={(value) => setPeriodDraft((current) => ({ ...current, payday: value }))} />
           <div className="flex items-end"><button type="submit" disabled={loading || storageStatus === "corrupt" || storageStatus === "unavailable"} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-accent px-5 text-sm font-bold text-white hover:bg-purple-deep disabled:cursor-not-allowed disabled:opacity-50"><Plus aria-hidden="true" size={17} />Create period</button></div>
         </form>
         {message && <p role="status" aria-live="polite" className="mt-4 rounded-control bg-tint px-4 py-3 text-sm leading-5 text-purple-deep">{message}</p>}
@@ -265,17 +266,20 @@ export default function PayrollPeriods() {
             <Card key={period.id} className="min-w-0 overflow-hidden">
               <div className="flex flex-wrap items-start justify-between gap-3 p-5 sm:p-6">
                 <div className="min-w-0">
-                  <h2 className="break-words font-display text-xl font-medium sm:text-2xl">{formatShiftDate(period.startDate)} – {formatShiftDate(period.endDate)}</h2>
-                  <p className="mt-1 text-sm text-muted">Payday: {formatShiftDate(period.payday)}</p>
+                  <h2 className="break-words font-display text-xl font-medium tracking-tight sm:text-2xl">{formatShiftDate(period.startDate)} – {formatShiftDate(period.endDate)}</h2>
+                  <p className="mt-1 text-sm leading-6 text-muted">Payday: {formatShiftDate(period.payday)}</p>
                 </div>
-                <Badge tone={badgeTone}>{statusLabel(financials.status)}</Badge>
+                <Badge tone={badgeTone} className="gap-1.5 border border-line/70 px-3 py-1.5 shadow-sm">
+                  <span aria-hidden="true" className={`size-1.5 rounded-full ${financials.status === "received" ? "bg-blue-ink" : financials.status === "partly-received" ? "bg-purple" : "bg-muted"}`} />
+                  {statusLabel(financials.status)}
+                </Badge>
               </div>
 
-              <dl className="grid grid-cols-2 gap-3 border-t border-line px-5 py-4 sm:grid-cols-4 sm:px-6">
-                <div className="min-w-0"><dt className="text-xs font-bold text-muted">Expected</dt><dd className="mt-1 break-words font-display text-lg font-medium tabular-nums">{formatMoney(financials.expected)}</dd></div>
-                <div className="min-w-0"><dt className="text-xs font-bold text-muted">Received</dt><dd className="mt-1 break-words font-display text-lg font-medium tabular-nums">{formatMoney(financials.received)}</dd></div>
-                <div className="min-w-0"><dt className="text-xs font-bold text-muted">Deductions</dt><dd className="mt-1 break-words font-display text-lg font-medium tabular-nums">{formatMoney(financials.deductions)}</dd></div>
-                <div className="min-w-0"><dt className="text-xs font-bold text-muted">Outstanding</dt><dd className="mt-1 break-words font-display text-lg font-medium tabular-nums">{formatMoney(financials.outstanding)}</dd></div>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-5 border-y border-line bg-(image:--pace-pearl) p-5 sm:grid-cols-4 sm:gap-4 sm:px-6">
+                <div className="min-w-0"><dt className="text-xs font-bold tracking-wide text-muted">Expected</dt><dd className="mt-1 break-words font-display text-xl font-medium tabular-nums sm:text-2xl">{formatMoney(financials.expected)}</dd></div>
+                <div className="min-w-0"><dt className="text-xs font-bold tracking-wide text-muted">Received</dt><dd className="mt-1 break-words font-display text-xl font-medium tabular-nums sm:text-2xl">{formatMoney(financials.received)}</dd></div>
+                <div className="min-w-0"><dt className="text-xs font-bold tracking-wide text-muted">Deductions</dt><dd className="mt-1 break-words font-display text-xl font-medium tabular-nums sm:text-2xl">{formatMoney(financials.deductions)}</dd></div>
+                <div className="min-w-0"><dt className="text-xs font-bold tracking-wide text-muted">Outstanding</dt><dd className="mt-1 break-words font-display text-xl font-medium tabular-nums text-purple-deep sm:text-2xl">{formatMoney(financials.outstanding)}</dd></div>
               </dl>
               {financials.overpaymentCentavos > 0 && <p className="border-t border-line px-5 py-3 text-sm font-semibold text-blue-ink sm:px-6">Overpaid by {formatMoney(financials.overpayment)}.</p>}
 
@@ -286,27 +290,24 @@ export default function PayrollPeriods() {
               </div>
 
               {periodEditing && <form onSubmit={(event) => { event.preventDefault(); savePeriodDates(period); }} className="grid gap-4 border-t border-line bg-paper px-5 py-4 sm:grid-cols-2 sm:px-6">
-                <DatePickerField id={`edit-start-${period.id}`} label="Start date" value={editDraft.startDate} required onChange={(value) => setEditDraft((current) => ({ ...current, startDate: value }))} />
-                <DatePickerField id={`edit-end-${period.id}`} label="End date" value={editDraft.endDate} required onChange={(value) => setEditDraft((current) => ({ ...current, endDate: value }))} />
-                <DatePickerField id={`edit-payday-${period.id}`} label="Payday" value={editDraft.payday} required onChange={(value) => setEditDraft((current) => ({ ...current, payday: value }))} />
+                <PaceDate id={`edit-start-${period.id}`} label="Start date" value={editDraft.startDate} required onChange={(value) => setEditDraft((current) => ({ ...current, startDate: value }))} />
+                <PaceDate id={`edit-end-${period.id}`} label="End date" value={editDraft.endDate} required onChange={(value) => setEditDraft((current) => ({ ...current, endDate: value }))} />
+                <PaceDate id={`edit-payday-${period.id}`} label="Payday" value={editDraft.payday} required onChange={(value) => setEditDraft((current) => ({ ...current, payday: value }))} />
                 <div className="flex items-end gap-2"><button type="button" onClick={() => setEditingPeriodId("")} className="min-h-11 flex-1 rounded-full border border-line px-3 text-sm font-bold">Cancel</button><button type="submit" className="min-h-11 flex-1 rounded-full bg-accent px-3 text-sm font-bold text-white">Save dates</button></div>
               </form>}
 
-              <section aria-label={`Shifts in period ${period.id}`} className="border-t border-line">
+              <section aria-label={`Shifts in period ${period.id}`} className="border-t border-line bg-paper/55">
                 <div className="px-5 py-4 sm:px-6">
-                  <h3 className="text-sm font-bold">Included shifts <span className="font-normal text-muted">({includedShifts.length})</span></h3>
-                  {includedShifts.length ? <ul className="mt-2 divide-y divide-line">
+                  <h3 className="flex items-center gap-2 text-sm font-extrabold">Included shifts <span className="inline-flex min-w-7 justify-center rounded-full bg-surface px-2 py-0.5 text-xs font-bold text-muted ring-1 ring-line">{includedShifts.length}</span></h3>
+                  {includedShifts.length ? <ul className="mt-3 divide-y divide-line/80">
                     {includedShifts.map((shift) => <li key={shift.id} className="flex min-w-0 items-center gap-3 py-3 first:pt-1">
-                      <div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold">{formatShiftDate(shift.date)} · {shift.shiftType === "night" ? "Night" : "Day"}</p><p className="text-xs text-muted">{shift.paid ? "Paid" : "Unpaid"} · {formatMoney(shift.amount)}</p></div>
-                      <button type="button" disabled={locked} onClick={() => removeShift(period, shift)} aria-label={`Remove ${shift.shiftType} shift on ${formatShiftDate(shift.date)} from period`} className="grid size-10 shrink-0 place-items-center rounded-full border border-line text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"><Trash2 aria-hidden="true" size={15} /></button>
+                      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl border border-line/70 bg-surface text-purple shadow-sm"><CalendarDays size={15} /></span>
+                      <div className="min-w-0 flex-1"><p className="break-words text-sm font-bold">{formatShiftDate(shift.date)} <span className="font-medium text-muted">· {shift.shiftType === "night" ? "Night" : "Day"}</span></p><div className="mt-1 flex flex-wrap items-center gap-2"><Badge tone={shift.paid ? "blue" : "purple"} className="px-2 py-0.5">{shift.paid ? "Paid" : "Unpaid"}</Badge><span className="text-xs font-semibold tabular-nums text-muted">{formatMoney(shift.amount)}</span></div></div>
+                      <button type="button" disabled={locked} onClick={() => removeShift(period, shift)} aria-label={`Remove ${shift.shiftType} shift on ${formatShiftDate(shift.date)} from period`} className="grid size-10 shrink-0 place-items-center rounded-full border border-line bg-surface text-red-700 transition-colors hover:border-red-200 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"><Trash2 aria-hidden="true" size={15} /></button>
                     </li>)}
                   </ul> : <p className="mt-2 text-sm text-muted">No shifts included yet.</p>}
-                  {!locked && <div className="mt-3 flex min-w-0 flex-col gap-2 sm:flex-row">
-                    <label className="sr-only" htmlFor={`available-shifts-${period.id}`}>Available shifts</label>
-                    <select id={`available-shifts-${period.id}`} value={selectedShifts[period.id] ?? ""} onChange={(event) => setSelectedShifts((current) => ({ ...current, [period.id]: event.target.value }))} className="min-h-11 min-w-0 flex-1 rounded-control border border-line bg-surface px-3 text-sm">
-                      <option value="">Choose a shift to add</option>
-                      {availableShifts.map((shift) => <option key={shift.id} value={shift.id}>{formatShiftDate(shift.date)} · {shift.shiftType === "night" ? "Night" : "Day"} · {formatMoney(shift.amount)}{shift.paid ? " · Paid" : ""}</option>)}
-                    </select>
+                  {!locked && <div className="mt-3 flex min-w-0 flex-col gap-2 rounded-control border border-line/70 bg-surface/75 p-3 sm:flex-row">
+                    <PaceSelect id={`available-shifts-${period.id}`} label="Available shifts" hideLabel className="min-w-0 flex-1" value={selectedShifts[period.id] ?? ""} onChange={(value) => setSelectedShifts((current) => ({ ...current, [period.id]: value }))} placeholder="Choose a shift to add" options={availableShifts.map((shift) => ({ value: shift.id, label: `${formatShiftDate(shift.date)} · ${shift.shiftType === "night" ? "Night" : "Day"} · ${formatMoney(shift.amount)}${shift.paid ? " · Paid" : ""}` }))} />
                     <button type="button" disabled={!selectedShifts[period.id]} onClick={() => addShift(period)} className="min-h-11 rounded-full border border-line px-4 text-sm font-bold text-purple-deep hover:bg-tint disabled:cursor-not-allowed disabled:opacity-50">Add shift</button>
                   </div>}
                 </div>
@@ -314,20 +315,21 @@ export default function PayrollPeriods() {
 
               <section aria-label={`Payments for period ${period.id}`} className="border-t border-line px-5 py-4 sm:px-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold">Payment history <span className="font-normal text-muted">({period.payments.length})</span></h3>
+                  <h3 className="flex items-center gap-2 text-sm font-extrabold">Payment history <span className="inline-flex min-w-7 justify-center rounded-full bg-paper px-2 py-0.5 text-xs font-bold text-muted ring-1 ring-line">{period.payments.length}</span></h3>
                   <button type="button" onClick={() => beginPayment(period, financials)} disabled={storageStatus === "corrupt" || storageStatus === "unavailable" || loading} className="min-h-10 rounded-full bg-accent px-4 text-sm font-bold text-white hover:bg-purple-deep disabled:cursor-not-allowed disabled:opacity-50">{financials.status === "received" ? "Record additional payment" : "Mark as Received"}</button>
                 </div>
-                {period.payments.length ? <ul className="mt-2 divide-y divide-line">
-                  {[...period.payments].sort((a, b) => b.date.localeCompare(a.date)).map((payment) => <li key={payment.id} className="flex min-w-0 flex-wrap items-start gap-3 py-3">
-                    <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{formatShiftDate(payment.date)} · {formatMoney(payment.amount)} received</p>
+                {period.payments.length ? <ul className="mt-3 divide-y divide-line/80">
+                  {[...period.payments].sort((a, b) => b.date.localeCompare(a.date)).map((payment) => <li key={payment.id} className="flex min-w-0 flex-wrap items-start gap-3 py-3 first:pt-1">
+                    <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl border border-line/70 bg-pace-mist-blue text-blue-ink"><CircleDollarSign size={17} /></span>
+                    <div className="min-w-0 flex-1"><p className="break-words text-sm font-bold">{formatShiftDate(payment.date)} <span className="font-medium text-muted">· {formatMoney(payment.amount)} received</span></p>
                       {payment.deductions.length > 0 && <ul className="mt-1 space-y-1 text-xs text-muted">{payment.deductions.map((deduction) => <li key={deduction.id}>{deduction.label}: {formatMoney(deduction.amount)} deducted</li>)}</ul>}
                     </div>
-                    <button type="button" onClick={() => undoPayment(period, payment)} className="min-h-9 rounded-full border border-line px-3 text-xs font-bold text-purple-deep hover:bg-tint">Undo payment</button>
+                    <button type="button" onClick={() => undoPayment(period, payment)} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-bold text-purple-deep transition-colors hover:bg-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple"><Undo2 aria-hidden="true" size={14} />Undo payment</button>
                   </li>)}
-                </ul> : <p className="mt-2 text-sm text-muted">No payments recorded.</p>}
-                {periodPaying && <form onSubmit={(event) => submitPayment(event, period)} className="mt-4 grid min-w-0 gap-4 rounded-control bg-paper p-4">
+                </ul> : <div className="mt-3 flex items-center gap-3 rounded-control border border-dashed border-line bg-paper px-4 py-3"><span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface text-muted"><CircleDollarSign size={17} /></span><p className="text-sm text-muted">No payments recorded.</p></div>}
+                {periodPaying && <form onSubmit={(event) => submitPayment(event, period)} className="mt-4 grid min-w-0 gap-4 rounded-control border border-line bg-paper p-4 sm:p-5">
                   <h4 className="text-sm font-bold">{financials.status === "received" ? "Record additional payment" : "Mark as Received"}</h4>
-                  <DatePickerField id={`payment-date-${period.id}`} label="Payment date" value={paymentDraft.date} required onChange={(value) => updatePaymentDraft("date", value)} />
+                  <PaceDate id={`payment-date-${period.id}`} label="Payment date" value={paymentDraft.date} required onChange={(value) => updatePaymentDraft("date", value)} />
                   <label htmlFor={`payment-amount-${period.id}`} className="grid min-w-0 gap-1.5 text-sm font-bold">Actual amount received
                     <input id={`payment-amount-${period.id}`} type="number" min="0.01" max="100000000" step="0.01" inputMode="decimal" value={paymentDraft.amount} onChange={(event) => updatePaymentDraft("amount", event.target.value)} className="min-h-11 min-w-0 rounded-control border border-line bg-surface px-3 font-normal" />
                     <span className="text-xs font-normal text-muted">The current outstanding amount is prefilled; edit it to match the actual payment.</span>

@@ -184,6 +184,19 @@
 }
 
 @layer base {
+  [data-pace-picker] {
+    display: none;
+    position: fixed;
+    inset: auto;
+    margin: 0;
+  }
+
+  [data-pace-picker]:popover-open,
+  [data-pace-picker][data-fallback-open] {
+    display: block;
+    animation: pace-reveal 160ms var(--ease-pace) both;
+  }
+
   html {
     min-height: 100%;
     -webkit-font-smoothing: antialiased;

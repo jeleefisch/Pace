@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CreditCard, Pencil, Undo2, X } from "lucide-react";
 import { usePaceData } from "@/components/data/PaceDataProvider";
 import Card from "@/components/ui/Card";
-import DatePickerField from "@/components/ui/DatePickerField";
+import OrbitArt from "@/components/ui/OrbitArt";
+import PaceDate from "@/components/ui/PaceDate";
 import { formatMoney, formatShiftDate, getDeviceDateKey } from "@/lib/dashboard-data";
 import {
   getIPhoneFinancingObligations,
@@ -124,7 +125,7 @@ function PlanForm({ existingPlan, storageStatus, onSave, onCancel }) {
     <label htmlFor="iphone-months" className="grid gap-1.5 text-sm font-bold">Number of months
       <input id="iphone-months" type="number" min="1" max={MAX_FINANCING_MONTHS} step="1" inputMode="numeric" required value={months} onChange={(event) => { setMonths(event.target.value); setError(""); }} className="min-h-11 rounded-control border border-line bg-surface px-3 font-normal" />
     </label>
-    <DatePickerField id="iphone-first-due-date" label="First installment due date" value={firstDueDate} required onChange={(value) => { setFirstDueDate(value); setError(""); }} />
+    <PaceDate id="iphone-first-due-date" label="First installment due date" value={firstDueDate} required onChange={(value) => { setFirstDueDate(value); setError(""); }} />
     <fieldset className="space-y-2">
       <legend className="mb-1 text-sm font-bold">Installment amount</legend>
       <label className="flex items-start gap-2 rounded-control border border-line p-3 text-sm">
@@ -217,7 +218,7 @@ function PaymentDialog({ plan, obligation, iPhoneGoal, storageStatus, onClose, o
     <div className="p-5 sm:p-6">
       <div className="flex items-start justify-between gap-3"><div><h3 id="iphone-payment-title" className="font-display text-2xl font-medium">Record {dueLabel} payment</h3><p className="mt-1 text-sm text-muted">Remaining for this item: {formatMoney(fromCentavos(outstandingCentavos))}</p></div><button type="button" onClick={onClose} aria-label="Close payment form" className="grid size-10 shrink-0 place-items-center rounded-full border border-line hover:bg-tint"><X aria-hidden="true" size={18} /></button></div>
       <form onSubmit={submit} className="mt-5 space-y-4">
-        <DatePickerField id="iphone-payment-date" label="Payment date" value={date} required onChange={(value) => { setDate(value); setError(""); }} />
+        <PaceDate id="iphone-payment-date" label="Payment date" value={date} required onChange={(value) => { setDate(value); setError(""); }} />
         <label htmlFor="iphone-payment-amount" className="grid gap-1.5 text-sm font-bold">Amount paid
           <input id="iphone-payment-amount" type="number" min="0.01" max={fromCentavos(outstandingCentavos)} step="0.01" inputMode="decimal" required value={amount} onChange={(event) => { setAmount(event.target.value); setError(""); }} className="min-h-11 rounded-control border border-line bg-surface px-3 font-normal" />
         </label>
@@ -269,8 +270,8 @@ function FinanceSettings({ plan, average, comparisonAmount, onSave }) {
     setMessage(accepted ? "Comparison settings saved." : "Settings could not be saved. Existing data was left unchanged.");
   }
 
-  return <Card className="p-5 sm:p-6">
-    <h3 className="font-display text-xl font-medium">Savings buffer and income comparison</h3>
+  return <Card className="bg-(image:--pace-pearl) p-5 sm:p-6">
+    <h3 className="font-display text-xl font-medium tracking-tight">Savings buffer and income comparison</h3>
     <p className="mt-1 text-sm leading-6 text-muted">These are comparison figures only. Pace does not give an affordability verdict.</p>
     <form onSubmit={submit} className="mt-4 space-y-4">
       <label htmlFor="iphone-buffer" className="grid gap-1.5 text-sm font-bold">Savings buffer amount
@@ -282,13 +283,13 @@ function FinanceSettings({ plan, average, comparisonAmount, onSave }) {
       <p className="text-xs leading-5 text-muted">{average.available
         ? `Shift average basis: ${average.monthlyTotals.map((month) => `${month.month}: ${formatMoney(month.earnings)} (${month.shiftCount} shift${month.shiftCount === 1 ? "" : "s"})`).join(" · ")} · ${formatMoney(average.average)} per month.`
         : `Not enough data for a 3-complete-month shift average (${average.monthlyTotals.map((month) => `${month.month}: ${month.shiftCount} shifts`).join(" · ")}). Enter a figure above if you want to compare against another monthly amount.`}</p>
-      <div className="rounded-control border border-line bg-paper p-3 text-sm">
+      <div className="rounded-control border border-line bg-surface/75 p-3 text-sm leading-6 shadow-sm">
         {comparisonAmount == null
           ? <p>Installment comparison: not enough data.</p>
           : <p>Monthly comparison figure {plan.incomeOverride == null ? "from saved shifts" : "entered by you"}: {formatMoney(comparisonAmount)}. Installment: {formatMoney(comparisonInstallment)}. Difference (figure minus installment): {formatMoney(comparisonDifference)}.</p>}
       </div>
       {message && <p role="status" aria-live="polite" className="text-sm text-purple-deep">{message}</p>}
-      <button type="submit" disabled={saving} className="min-h-10 rounded-full border border-line px-4 text-sm font-bold hover:bg-tint disabled:opacity-60">{saving ? "Saving…" : "Save comparison settings"}</button>
+      <button type="submit" disabled={saving} className="min-h-10 rounded-full bg-accent bg-(image:--pace-action) px-4 text-sm font-bold text-white shadow-sm transition-[translate,box-shadow,filter] duration-200 ease-pace hover:-translate-y-0.5 hover:shadow-lift hover:brightness-110 active:translate-y-0 active:scale-[.98] disabled:cursor-wait disabled:opacity-60">{saving ? "Saving…" : "Save comparison settings"}</button>
     </form>
   </Card>;
 }
@@ -382,23 +383,24 @@ export default function IPhoneFinancingManager() {
     </div>
     {message && <p role="alert" className="rounded-control bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">{message}</p>}
     {!plan || editing
-      ? <Card className="p-5 sm:p-6">
+      ? <Card className="bg-(image:--pace-pearl) p-5 sm:p-6">
         <h3 className="mb-4 font-display text-xl font-medium">{plan ? "Edit financing terms" : "Enter your financing terms"}</h3>
         <PlanForm key={plan?.id ?? "new-iphone-financing"} existingPlan={plan} storageStatus={storageStatus} onSave={savePlan} onCancel={plan ? () => setEditing(false) : null} />
       </Card>
       : <>
         <Card className="overflow-hidden">
-          <div className="bg-linear-to-br from-[#392d54] to-[#596187] p-5 text-white sm:p-6">
+          <div className="relative isolate overflow-hidden bg-pace-velvet-blue p-5 text-white sm:p-6">
+            <OrbitArt className="absolute -right-12 -bottom-14 -z-10 w-[min(68%,18rem)] text-white/30 motion-safe:animate-pace-orbit" />
             <p className="text-sm font-bold text-white/80">Remaining scheduled balance</p>
-            <p className="mt-2 font-display text-4xl font-medium tracking-tight tabular-nums">{formatMoney(summary.outstanding)}</p>
+            <p className="mt-2 break-words font-display text-[clamp(2.5rem,5vw,3.5rem)] leading-none font-medium tracking-tight tabular-nums">{formatMoney(summary.outstanding)}</p>
             <p className="mt-1 text-sm text-white/75">Paid to date · {formatMoney(summary.totalPaid)}</p>
           </div>
-          <dl className="grid gap-3 p-5 sm:grid-cols-2 sm:p-6">
-            <div><dt className="text-sm font-bold text-muted">Device price</dt><dd className="mt-1 text-lg font-semibold">{formatMoney(plan.devicePrice)}</dd></div>
-            <div><dt className="text-sm font-bold text-muted">Down payment progress</dt><dd className="mt-1 text-lg font-semibold">{formatMoney(summary.downPaymentPaid)} of {formatMoney(plan.downPayment)}</dd></div>
-            <div><dt className="text-sm font-bold text-muted">Scheduled installments</dt><dd className="mt-1 text-lg font-semibold">{formatMoney(summary.totalInstallments)}</dd></div>
-            <div><dt className="text-sm font-bold text-muted">Fees entered</dt><dd className="mt-1 text-lg font-semibold">{formatMoney(summary.fees)}</dd></div>
-            <div className="sm:col-span-2"><dt className="text-sm font-bold text-muted">Total financing cost</dt><dd className="mt-1 text-lg font-semibold">{formatMoney(summary.totalFinancingCost)}</dd><p className="mt-1 text-xs text-muted">Down payment + scheduled installments + fees − device price.</p></div>
+          <dl className="grid gap-3 bg-surface p-5 sm:grid-cols-2 sm:p-6">
+            <div className="rounded-control bg-(image:--pace-pearl) p-4"><dt className="text-sm font-bold text-muted">Device price</dt><dd className="mt-1 break-words font-display text-xl font-medium tabular-nums">{formatMoney(plan.devicePrice)}</dd></div>
+            <div className="rounded-control bg-(image:--pace-pearl) p-4"><dt className="text-sm font-bold text-muted">Down payment progress</dt><dd className="mt-1 break-words font-display text-xl font-medium tabular-nums">{formatMoney(summary.downPaymentPaid)} of {formatMoney(plan.downPayment)}</dd></div>
+            <div className="rounded-control bg-(image:--pace-pearl) p-4"><dt className="text-sm font-bold text-muted">Scheduled installments</dt><dd className="mt-1 break-words font-display text-xl font-medium tabular-nums">{formatMoney(summary.totalInstallments)}</dd></div>
+            <div className="rounded-control bg-(image:--pace-pearl) p-4"><dt className="text-sm font-bold text-muted">Fees entered</dt><dd className="mt-1 break-words font-display text-xl font-medium tabular-nums">{formatMoney(summary.fees)}</dd></div>
+            <div className="rounded-control bg-(image:--pace-mist-blue) p-4 sm:col-span-2"><dt className="text-sm font-bold text-muted">Total financing cost</dt><dd className="mt-1 break-words font-display text-xl font-medium tabular-nums">{formatMoney(summary.totalFinancingCost)}</dd><p className="mt-1 text-xs text-muted">Down payment + scheduled installments + fees − device price.</p></div>
           </dl>
           <p className="border-t border-line px-5 py-3 text-xs leading-5 text-muted sm:px-6">The iPhone savings balance counts only money still saved. Payments linked to that goal reduce its balance and appear once in its history; plan progress is shown separately.</p>
           {plan.fees.length > 0 && <ul className="border-t border-line px-5 py-3 text-sm sm:px-6">{plan.fees.map((fee) => <li key={fee.id} className="flex justify-between gap-3 py-1"><span>{fee.label}</span><span className="tabular-nums">{formatMoney(fee.amount)}</span></li>)}</ul>}
@@ -406,23 +408,23 @@ export default function IPhoneFinancingManager() {
 
         {plan.payments.length > 0 && <p className="rounded-control border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Plan terms are locked because payments have been recorded. Undo payments before changing terms.</p>}
 
-        <Card className="p-5 sm:p-6">
-          <h3 className="font-display text-xl font-medium">Payment schedule</h3>
+        <Card className="bg-(image:--pace-pearl) p-5 sm:p-6">
+          <h3 className="font-display text-xl font-medium tracking-tight">Payment schedule</h3>
           <p className="mt-1 text-sm text-muted">{plan.interestMode === "quoted" ? "Monthly amounts use the lender's quote you entered." : "0% interest was explicitly selected; any centavo remainder is in the final installment."}</p>
           {overdue.length > 0 && <div role="status" className="mt-4 rounded-control border border-red-200 bg-red-50 p-3 text-sm text-red-900"><p className="font-bold">{overdue.length} overdue installment{overdue.length === 1 ? "" : "s"}</p><p className="mt-1">Outstanding overdue amount · {formatMoney(fromCentavos(overdue.reduce((sum, item) => sum + item.outstandingCentavos, 0)))}</p></div>}
-          <ul className="mt-4 max-h-[32rem] divide-y divide-line overflow-y-auto rounded-control border border-line">
+          <ul className="mt-4 max-h-[32rem] space-y-2 overflow-y-auto rounded-control">
             {obligations.map((obligation) => {
               const outstandingCentavos = getIPhoneObligationOutstandingCentavos(plan, obligation);
               const paid = getIPhoneObligationPaidCentavos(plan, obligation.type, obligation.installmentNumber);
               const isOverdue = obligation.type === "installment" && today && obligation.dueDate < today && outstandingCentavos > 0;
-              return <li key={`${obligation.type}-${obligation.installmentNumber ?? "all"}`} className="flex flex-wrap items-center justify-between gap-3 p-3">
+              return <li key={`${obligation.type}-${obligation.installmentNumber ?? "all"}`} className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-line bg-surface p-3 shadow-sm">
                 <div className="min-w-0 flex-1">
                   <p className="font-bold">{obligation.type === "down-payment" ? "Down payment" : `Installment ${obligation.installmentNumber}`}{obligation.dueDate ? ` · ${formatShiftDate(obligation.dueDate)}` : " · no due date entered"}</p>
                   <p className="text-sm text-muted">{formatMoney(fromCentavos(paid))} paid of {formatMoney(obligation.amount)}{isOverdue ? " · Overdue" : ""}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="font-semibold tabular-nums">{formatMoney(fromCentavos(outstandingCentavos))} left</span>
-                  {outstandingCentavos > 0 && <button type="button" onClick={() => setPaymentTarget(obligation)} className="min-h-9 rounded-full bg-accent px-3 text-xs font-bold text-white hover:bg-purple-deep">Record payment</button>}
+                  {outstandingCentavos > 0 && <button type="button" onClick={() => setPaymentTarget(obligation)} className="min-h-9 rounded-full bg-accent bg-(image:--pace-action) px-3 text-xs font-bold text-white shadow-sm transition-[translate,box-shadow,filter] duration-200 ease-pace hover:-translate-y-0.5 hover:shadow-lift hover:brightness-110 active:translate-y-0 active:scale-[.98]">Record payment</button>}
                 </div>
               </li>;
             })}
@@ -431,24 +433,24 @@ export default function IPhoneFinancingManager() {
 
         <FinanceSettings plan={plan} average={average} comparisonAmount={comparisonAmount} onSave={saveSettings} />
 
-        <Card className="p-5 sm:p-6">
-          <h3 className="font-display text-xl font-medium">Payment history</h3>
+        <Card className="bg-(image:--pace-pearl) p-5 sm:p-6">
+          <h3 className="font-display text-xl font-medium tracking-tight">Payment history</h3>
           {paymentHistory.length ? <ul className="mt-3 divide-y divide-line">{paymentHistory.map((payment) => (
-            <li key={payment.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <li key={payment.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-line/80 py-3 last:border-b-0">
               <div className="min-w-0 flex-1">
                 <p className="font-bold">{payment.type === "down-payment" ? "Down payment" : `Installment ${payment.installmentNumber}`} · {formatShiftDate(payment.date)}</p>
                 <p className="text-sm text-muted">{payment.note || "No note"}{payment.savingsTransactionId ? " · From iPhone savings" : ""}</p>
               </div>
-              <div className="flex items-center gap-2"><span className="font-semibold tabular-nums">{formatMoney(payment.amount)}</span><button type="button" onClick={() => undoPayment(payment)} aria-label="Undo payment" className="grid size-9 place-items-center rounded-full border border-line text-red-700 hover:bg-red-50"><Undo2 aria-hidden="true" size={15} /></button></div>
+              <div className="flex items-center gap-2"><span className="font-semibold tabular-nums">{formatMoney(payment.amount)}</span><button type="button" onClick={() => undoPayment(payment)} aria-label="Undo payment" className="grid size-9 place-items-center rounded-full border border-line bg-surface text-red-700 transition-colors hover:border-red-200 hover:bg-red-50"><Undo2 aria-hidden="true" size={15} /></button></div>
             </li>
           ))}</ul> : <p className="mt-2 text-sm text-muted">No payments recorded yet.</p>}
         </Card>
 
-        <Card className="p-5 sm:p-6">
-          <h3 className="font-display text-xl font-medium">Savings after the next payment</h3>
+        <Card className="bg-(image:--pace-mist-blue) p-5 sm:p-6">
+          <h3 className="font-display text-xl font-medium tracking-tight">Savings after the next payment</h3>
           {bufferProjection.nextPayment ? <>
             <p className="mt-1 text-sm text-muted">{bufferProjection.nextPayment.type === "down-payment" ? "Next item: remaining down payment (no due date was entered)." : `Next item: installment ${bufferProjection.nextPayment.installmentNumber}, due ${formatShiftDate(bufferProjection.nextPayment.dueDate)}.`}</p>
-            <p className="mt-3 text-2xl font-semibold tabular-nums">{formatMoney(fromCentavos(bufferProjection.remainingCentavos))}</p>
+            <p className="mt-3 break-words font-display text-3xl font-medium tracking-tight tabular-nums">{formatMoney(fromCentavos(bufferProjection.remainingCentavos))}</p>
             <p className="mt-1 text-sm text-muted">Saved balances across active goals, minus this item&apos;s outstanding amount. Pondo is excluded.</p>
             {plan.savingsBufferAmount == null
               ? <p className="mt-2 text-sm font-semibold text-amber-900">Set your savings buffer amount to see whether it is met.</p>
