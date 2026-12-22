@@ -11,7 +11,7 @@ export default function Sidebar({ mobile = false, onNavigate }) {
   const pathname = usePathname();
 
   return (
-    <aside className={`flex min-h-full flex-col px-5 py-6 ${mobile ? "" : "fixed inset-y-0 left-0 z-30 hidden w-[14.5rem] overflow-y-auto border-r border-line bg-paper py-7 lg:flex"}`}>
+    <aside className={`flex min-h-full flex-col px-5 py-6 ${mobile ? "" : "fixed inset-y-0 left-0 z-30 hidden w-[14.5rem] overflow-y-auto border-r border-line bg-paper/65 py-7 shadow-panel backdrop-blur-xl lg:flex"}`}>
       <div className="flex items-center justify-between gap-2">
         <Link href="/" onClick={onNavigate} className="flex min-w-0 items-center gap-3 rounded-control px-2" aria-label="Pace dashboard">
           <Image src="/pace-mark.svg" alt="" width={40} height={40} className="size-10 shrink-0" priority />
@@ -51,20 +51,21 @@ export default function Sidebar({ mobile = false, onNavigate }) {
                 href={href}
                 aria-current={isActive ? "page" : undefined}
                 onClick={onNavigate}
-                className={`flex min-h-11 items-center gap-3 rounded-control border px-3 text-sm transition-[background-color,border-color,color] duration-200 ease-pace active:bg-selection ${
+                className={`relative isolate flex min-h-11 min-w-0 items-center gap-3 rounded-control border px-3 text-sm transition-[background-color,border-color,color] duration-200 ease-pace active:bg-selection ${
                   sectionActive
-                    ? "border-[#e3d8f1] bg-selection font-extrabold text-purple-deep"
+                    ? "border-[#e3d8f1] font-extrabold text-purple-deep"
                     : "border-transparent font-semibold text-muted hover:bg-tint hover:text-purple"
                 }`}
               >
+                <span aria-hidden="true" className={`pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-pace-active transition-opacity duration-200 ease-pace ${isActive ? "opacity-100" : sectionActive ? "opacity-65" : "opacity-0"}`} />
                 <Icon aria-hidden="true" size={18} strokeWidth={1.8} />
                 {label}
-                <span aria-hidden="true" className={`ml-auto size-1.5 shrink-0 rounded-full bg-purple transition-[scale,opacity] duration-200 ease-pace ${sectionActive ? "scale-100 opacity-100" : "motion-safe:scale-50 opacity-0"}`} />
+                <span aria-hidden="true" className={`ml-auto size-1.5 shrink-0 rounded-full bg-purple transition-[scale,opacity] duration-200 ease-pace ${isActive ? "scale-100 opacity-100" : "motion-safe:scale-50 opacity-0"}`} />
               </Link>
               {children && <ul className="ml-5 mt-1 space-y-0.5 border-l border-line pl-2">
                 {children.map(({ label: childLabel, href: childHref, icon: ChildIcon }) => {
                   const childActive = pathname === childHref;
-                  return <li key={childHref}><Link href={childHref} aria-current={childActive ? "page" : undefined} onClick={onNavigate} className={`flex min-h-10 items-center gap-2.5 rounded-control border px-3 text-sm transition-[background-color,border-color,color] duration-200 ease-pace ${childActive ? "border-[#e3d8f1] bg-selection font-extrabold text-purple-deep" : "border-transparent font-semibold text-muted hover:bg-tint hover:text-purple"}`}><ChildIcon aria-hidden="true" size={16} strokeWidth={1.8} />{childLabel}<span aria-hidden="true" className={`ml-auto size-1.5 shrink-0 rounded-full bg-purple transition-[scale,opacity] duration-200 ease-pace ${childActive ? "scale-100 opacity-100" : "motion-safe:scale-50 opacity-0"}`} /></Link></li>;
+                  return <li key={childHref}><Link href={childHref} aria-current={childActive ? "page" : undefined} onClick={onNavigate} className={`relative isolate flex min-h-10 min-w-0 items-center gap-2.5 rounded-control border px-3 text-sm transition-[background-color,border-color,color] duration-200 ease-pace ${childActive ? "border-[#e3d8f1] font-extrabold text-purple-deep" : "border-transparent font-semibold text-muted hover:bg-tint hover:text-purple"}`}><span aria-hidden="true" className={`pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-pace-active transition-opacity duration-200 ease-pace ${childActive ? "opacity-100" : "opacity-0"}`} /><ChildIcon aria-hidden="true" size={16} strokeWidth={1.8} />{childLabel}<span aria-hidden="true" className={`ml-auto size-1.5 shrink-0 rounded-full bg-purple transition-[scale,opacity] duration-200 ease-pace ${childActive ? "scale-100 opacity-100" : "motion-safe:scale-50 opacity-0"}`} /></Link></li>;
                 })}
               </ul>}
             </div>
@@ -73,8 +74,8 @@ export default function Sidebar({ mobile = false, onNavigate }) {
       </nav>
 
       <div className="mt-auto pt-7">
-        <div className="relative isolate overflow-hidden rounded-panel border border-line bg-linear-to-br from-tint to-blue-tint p-4 text-sm">
-          <OrbitArt className="absolute -top-17 -right-14 -z-10 w-44 text-purple/20" />
+        <div className="relative isolate overflow-hidden rounded-panel border border-line bg-pace-mist p-4 text-sm shadow-panel">
+          <OrbitArt className="absolute -top-20 -right-16 -z-10 w-56 text-purple/25" />
           <span className="mb-2.5 block text-purple"><Sparkles aria-hidden="true" size={16} /></span>
           <p className="font-display text-xl leading-tight font-medium">Small steps, big goals.</p>
           <p className="mt-1 leading-5 text-muted">Every shift brings your plans a little closer.</p>

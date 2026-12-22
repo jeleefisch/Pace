@@ -33,7 +33,7 @@ export const navigationItems = [
 export const routeItems = navigationItems.flatMap((item) => [item, ...(item.children ?? [])]);
 
 export const pageDescriptions = {
-  "/": "Here’s a little overview of your money and work.",
+  "/": "Here's a little overview of your money and work.",
   "/work-log": "Keep track of your hours and the shifts you’ve completed.",
   "/payroll": "An overview of your Pondo balance and transaction history.",
   "/payroll-periods": "Track scheduled pay periods, payments, and outstanding amounts.",

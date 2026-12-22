@@ -49,7 +49,7 @@ function NotificationButton() {
 
   return <div className="relative" ref={root}>
     <IconButton label="Notifications" aria-haspopup="dialog" aria-expanded={open} aria-controls="pace-notifications" onClick={() => setOpen((value) => !value)}><Bell aria-hidden="true" size={18} strokeWidth={1.8} /></IconButton>
-    {open && <div id="pace-notifications" role="dialog" aria-label="Notifications" className="absolute right-0 top-[calc(100%+0.65rem)] z-50 w-[min(20rem,calc(100vw-2.5rem))] rounded-panel border border-line bg-surface p-4 text-left shadow-panel motion-safe:animate-pace-reveal"><h2 className="font-display text-xl font-medium">Notifications</h2>{items.length ? <ul className="mt-3 divide-y divide-line">{items.map((item) => <li key={item.id} className="py-3 first:pt-0 last:pb-0"><p className="text-sm font-bold">{item.text}</p><p className="mt-1 text-xs leading-5 text-muted">{item.detail}</p></li>)}</ul> : <p className="mt-3 text-sm text-muted">You’re all caught up.</p>}</div>}
+    {open && <div id="pace-notifications" role="dialog" aria-label="Notifications" className="absolute right-0 top-[calc(100%+0.65rem)] z-50 w-[min(20rem,calc(100vw-2.5rem))] rounded-panel border border-line bg-surface bg-pace-pearl p-4 text-left shadow-lift motion-safe:animate-pace-reveal"><h2 className="border-b border-line pb-2 font-display text-xl font-medium">Notifications</h2>{items.length ? <ul className="mt-3 divide-y divide-line">{items.map((item) => <li key={item.id} className="py-3 first:pt-0 last:pb-0"><p className="text-sm font-bold">{item.text}</p><p className="mt-1 text-xs leading-5 text-muted">{item.detail}</p></li>)}</ul> : <p className="mt-3 text-sm text-muted">You’re all caught up.</p>}</div>}
   </div>;
 }
 
@@ -61,9 +61,9 @@ export default function PageHeader({ title, description, onOpenNavigation, navig
     setToday(new Date());
   }, []);
   const monthLabel = today ? new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric" }).format(today) : "";
-  return <header className="bg-workspace">
+  return <header className="bg-transparent">
     <div className="mx-auto max-w-[1410px] px-5 sm:px-8 xl:px-10">
-      <div className="flex items-center justify-between gap-3 border-b border-line py-2.5 lg:hidden">
+      <div className="flex items-center justify-between gap-3 border-b border-line/80 py-2.5 lg:hidden">
         <div className="flex min-w-0 items-center gap-2.5">
           <IconButton label="Open workspace navigation" onClick={onOpenNavigation} ref={navigationTriggerRef} aria-expanded={navigationExpanded} aria-controls="pace-mobile-navigation"><Menu aria-hidden="true" size={19} /></IconButton>
           <Link href="/" className="inline-flex min-h-11 min-w-0 items-center gap-2.5 rounded-control px-1" aria-label="Pace dashboard"><Image src="/pace-mark.svg" alt="" width={32} height={32} className="size-8 shrink-0" priority /><span className="font-display text-2xl font-medium leading-none tracking-tight text-ink">Pace</span></Link>
@@ -71,7 +71,7 @@ export default function PageHeader({ title, description, onOpenNavigation, navig
         <NotificationButton />
       </div>
       <div className="flex items-center justify-between gap-4 pt-7 pb-5 sm:pt-9 sm:pb-6">
-        <div key={title} className="min-w-0 motion-safe:animate-pace-reveal"><p className="flex items-center gap-2 text-sm font-bold uppercase tracking-[0.08em] text-purple"><span aria-hidden="true" className="h-px w-5 bg-purple/55" />Welcome back</p><h1 className="mt-2 truncate font-display text-[clamp(3rem,5.6vw,4.65rem)] font-medium leading-[0.89] tracking-[-0.055em] text-ink">{title}<span aria-hidden="true" className="text-purple">.</span></h1><p className="mt-2.5 text-sm leading-6 text-muted sm:text-base">{description}</p></div>
+        <div key={title} className="min-w-0 motion-safe:animate-pace-page"><p aria-hidden="true" className="flex h-5 items-center gap-1"><span className="h-px w-6 bg-linear-to-r from-purple/70 to-[#a8a5d8]" /><span className="size-1 rotate-45 rounded-[1px] bg-[#a8a5d8]" /></p><h1 className="mt-2 truncate font-display text-[clamp(3rem,5.6vw,4.65rem)] font-medium leading-[0.89] tracking-[-0.055em] text-ink">{title}<span aria-hidden="true" className="text-purple">.</span></h1><p className="mt-2.5 text-sm leading-6 text-muted sm:text-base">{description}</p></div>
         <div className="hidden shrink-0 items-center gap-2.5 self-start lg:flex">{today && <time dateTime={`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface/80 px-4 text-sm font-bold text-muted"><CalendarDays aria-hidden="true" size={16} className="text-purple" />{monthLabel}</time>}<NotificationButton /></div>
       </div>
     </div>

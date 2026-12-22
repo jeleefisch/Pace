@@ -59,13 +59,13 @@ export default function AppShell({ children }) {
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   }
 
-  return <div className="min-h-screen bg-workspace text-ink">
+  return <div className="min-h-screen bg-workspace bg-pace-canvas text-ink">
     <Sidebar />
     <div className="min-h-screen lg:pl-[14.5rem]">
       <PageHeader title={currentPage.label} description={description} onOpenNavigation={openDrawer} navigationExpanded={drawerOpen} navigationTriggerRef={trigger} />
-      <main className="mx-auto w-full max-w-[1410px] px-5 pb-10 sm:px-8 xl:px-10 motion-safe:animate-pace-reveal">{children}</main>
+      <main className="mx-auto w-full max-w-[1410px] px-5 pb-10 sm:px-8 xl:px-10 motion-safe:animate-pace-page">{children}</main>
     </div>
-    <dialog ref={drawer} id="pace-mobile-navigation" data-pace-dialog="" aria-label="Workspace navigation" aria-modal="true" onKeyDown={trapDrawerTab} onClick={(event) => { if (event.target === drawer.current) closeDrawer(); }} onClose={() => { document.body.style.overflow = previousOverflow.current; setDrawerOpen(false); trigger.current?.focus(); }} className="fixed inset-y-0 left-0 m-0 h-dvh max-h-dvh w-[min(19rem,calc(100%-2rem))] max-w-none overflow-y-auto border-r border-line bg-paper p-0 text-ink [--pace-dialog-from:-10px_0] backdrop:bg-ink/40 lg:hidden">
+    <dialog ref={drawer} id="pace-mobile-navigation" data-pace-dialog="" aria-label="Workspace navigation" aria-modal="true" onKeyDown={trapDrawerTab} onClick={(event) => { if (event.target === drawer.current) closeDrawer(); }} onClose={() => { document.body.style.overflow = previousOverflow.current; setDrawerOpen(false); trigger.current?.focus(); }} className="fixed inset-y-0 left-0 m-0 h-dvh max-h-dvh w-[min(19rem,calc(100%-2rem))] max-w-none overflow-y-auto border-r border-line bg-paper bg-pace-pearl p-0 text-ink shadow-lift [--pace-dialog-from:-14px_0] backdrop:bg-ink/40 lg:hidden">
       <Sidebar mobile onNavigate={closeDrawer} />
     </dialog>
     <CelebrationBurst event={celebrationEvent} onDone={clearCelebration} />

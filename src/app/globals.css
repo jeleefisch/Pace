@@ -23,6 +23,15 @@
   --radius-panel: 1.375rem;
   --radius-control: 0.75rem;
   --pace-shadow-panel: 0 2px 5px #32234306, 0 12px 28px #32234306;
+  --pace-shadow-lift: 0 3px 8px #3d2c5f0a, 0 14px 30px #58467a15;
+  --pace-canvas: radial-gradient(ellipse 58rem 40rem at 0% 0%, #e7e3fa 0%, transparent 72%), radial-gradient(ellipse 58rem 40rem at 100% 0%, #e5effb 0%, transparent 72%), linear-gradient(145deg, #fbf7fc, #f7f5fb 58%, #f0f3fa);
+  --pace-pearl: linear-gradient(138deg, #fffefa 14%, #faf6fd 69%, #eef2fc);
+  --pace-mist: linear-gradient(125deg, #f3eafa, #edf0fc 72%, #e8effa);
+  --pace-mist-blue: linear-gradient(127deg, #f5f5fc, #e6effb 72%, #e3ebfa);
+  --pace-active: linear-gradient(110deg, #ebe0f8, #e5ecfa);
+  --pace-action: linear-gradient(110deg, #65458c 3%, #514c8a 62%, #4a5e88);
+  --pace-velvet: radial-gradient(ellipse at 94% 116%, #7889bd73, transparent 72%), linear-gradient(115deg, #382b50, #534170 63%, #47577c);
+  --pace-velvet-blue: radial-gradient(ellipse at 98% 125%, #7e99cb70, transparent 70%), linear-gradient(115deg, #392e55, #454c77 65%, #405b7f);
   --ease-pace: cubic-bezier(.22, 1, .36, 1);
   --animate-pace-reveal: pace-reveal 300ms var(--ease-pace) backwards;
 }
@@ -48,6 +57,15 @@
   --pace-tint: #30283e;
   --pace-blue-tint: #273143;
   --pace-shadow-panel: 0 2px 6px #00000030, 0 12px 28px #00000020;
+  --pace-shadow-lift: 0 3px 8px #00000035, 0 14px 30px #00000028;
+  --pace-canvas: radial-gradient(ellipse 58rem 40rem at 0% 0%, #382d4a 0%, transparent 72%), radial-gradient(ellipse 58rem 40rem at 100% 0%, #273143 0%, transparent 72%), linear-gradient(145deg, #211d2b, #1b1925 58%, #15121c);
+  --pace-pearl: linear-gradient(138deg, #2a2435 14%, #24202e 69%, #202638);
+  --pace-mist: linear-gradient(125deg, #30273c, #28283a 72%, #222b3a);
+  --pace-mist-blue: linear-gradient(127deg, #292638, #222d40 72%, #202b3b);
+  --pace-active: linear-gradient(110deg, #382b45, #293244);
+  --pace-action: linear-gradient(110deg, #765f9e 3%, #655f9f 62%, #5d719e);
+  --pace-velvet: radial-gradient(ellipse at 94% 116%, #7889bd45, transparent 72%), linear-gradient(115deg, #251d36, #342b49 63%, #2d3953);
+  --pace-velvet-blue: radial-gradient(ellipse at 98% 125%, #7e99cb45, transparent 70%), linear-gradient(115deg, #231d38, #2b304e 65%, #293a55);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -72,6 +90,15 @@
     --pace-tint: #30283e;
     --pace-blue-tint: #273143;
     --pace-shadow-panel: 0 2px 6px #00000030, 0 12px 28px #00000020;
+    --pace-shadow-lift: 0 3px 8px #00000035, 0 14px 30px #00000028;
+    --pace-canvas: radial-gradient(ellipse 58rem 40rem at 0% 0%, #382d4a 0%, transparent 72%), radial-gradient(ellipse 58rem 40rem at 100% 0%, #273143 0%, transparent 72%), linear-gradient(145deg, #211d2b, #1b1925 58%, #15121c);
+    --pace-pearl: linear-gradient(138deg, #2a2435 14%, #24202e 69%, #202638);
+    --pace-mist: linear-gradient(125deg, #30273c, #28283a 72%, #222b3a);
+    --pace-mist-blue: linear-gradient(127deg, #292638, #222d40 72%, #202b3b);
+    --pace-active: linear-gradient(110deg, #382b45, #293244);
+    --pace-action: linear-gradient(110deg, #765f9e 3%, #655f9f 62%, #5d719e);
+    --pace-velvet: radial-gradient(ellipse at 94% 116%, #7889bd45, transparent 72%), linear-gradient(115deg, #251d36, #342b49 63%, #2d3953);
+    --pace-velvet-blue: radial-gradient(ellipse at 98% 125%, #7e99cb45, transparent 70%), linear-gradient(115deg, #231d38, #2b304e 65%, #293a55);
   }
 }
 
@@ -99,7 +126,20 @@
   --radius-panel: 1.375rem;
   --radius-control: 0.75rem;
   --shadow-panel: var(--pace-shadow-panel);
+  --shadow-lift: var(--pace-shadow-lift);
+  --background-image-pace-canvas: var(--pace-canvas);
+  --background-image-pace-pearl: var(--pace-pearl);
+  --background-image-pace-mist: var(--pace-mist);
+  --background-image-pace-mist-blue: var(--pace-mist-blue);
+  --background-image-pace-active: var(--pace-active);
+  --background-image-pace-action: var(--pace-action);
+  --background-image-pace-velvet: var(--pace-velvet);
+  --background-image-pace-velvet-blue: var(--pace-velvet-blue);
   --ease-pace: cubic-bezier(.22, 1, .36, 1);
+  --animate-pace-page: pace-page 260ms var(--ease-pace) backwards;
+  --animate-pace-orbit: pace-orbit 600ms var(--ease-pace) backwards;
+  --animate-pace-feedback: pace-feedback 1.75s both;
+  --animate-pace-new-shift: pace-new-shift 850ms var(--ease-pace) both;
   --animate-pace-reveal: pace-reveal 300ms var(--ease-pace) backwards;
   --animate-pace-progress: pace-progress 480ms var(--ease-pace) both;
   --animate-pace-chart-line: pace-chart-line 850ms var(--ease-pace) both;
@@ -107,6 +147,29 @@
   @keyframes pace-reveal {
     from { opacity: .78; translate: 0 5px; }
     to { opacity: 1; translate: 0 0; }
+  }
+
+  @keyframes pace-page {
+    from { opacity: .35; translate: 0 7px; }
+    to { opacity: 1; translate: 0; }
+  }
+
+  @keyframes pace-orbit {
+    from { opacity: .55; translate: 0 7px; }
+    to { opacity: 1; translate: 0; }
+  }
+
+  @keyframes pace-feedback {
+    0% { opacity: 0; scale: .97; translate: 0 7px; animation-timing-function: var(--ease-pace); }
+    13% { opacity: 1; scale: 1.015; translate: 0 0; animation-timing-function: ease-out; }
+    25%, 88% { opacity: 1; scale: 1; translate: 0 0; }
+    100% { opacity: 0; scale: .99; translate: 0 4px; }
+  }
+
+  @keyframes pace-new-shift {
+    0% { opacity: .45; translate: 0 5px; background-color: var(--color-selection); }
+    30% { opacity: 1; translate: 0 0; }
+    100% { opacity: 1; translate: 0 0; background-color: transparent; }
   }
 
   @keyframes pace-progress {
@@ -132,6 +195,7 @@
     min-height: 100vh;
     margin: 0;
     background: var(--background);
+    background-image: var(--pace-canvas);
     color: var(--foreground);
     font-family: var(--font-manrope), Arial, Helvetica, sans-serif;
   }
@@ -166,6 +230,13 @@
   }
 
   dialog[data-pace-dialog][open]::backdrop { opacity: 1; }
+
+  @media (prefers-reduced-motion: reduce) {
+    dialog[data-pace-dialog],
+    dialog[data-pace-dialog]::backdrop {
+      transition-duration: 0.01ms;
+    }
+  }
 
   @starting-style {
     dialog[data-pace-dialog][open] {
