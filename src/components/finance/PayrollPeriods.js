@@ -15,6 +15,7 @@ import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import DatePickerField from "@/components/ui/DatePickerField";
 import EmptyStatePanel from "@/components/ui/EmptyStatePanel";
+import { useConfirmDialog } from "@/components/ui/ConfirmDialogProvider";
 
 const EMPTY_PERIOD_DRAFT = { startDate: "", endDate: "", payday: "" };
 
@@ -37,6 +38,7 @@ function isValidAmount(value, allowZero = false) {
 }
 
 export default function PayrollPeriods() {
+  const confirm = useConfirmDialog();
   const {
     payrollPeriods,
     shifts,
@@ -107,7 +109,11 @@ export default function PayrollPeriods() {
       setMessage("Undo this period's payments before deleting it.");
       return;
     }
-    if (!window.confirm("Delete this payroll period? Its shifts will remain in the Work Log.")) return;
+    if (!await confirm({
+      title: "Delete payroll period?",
+      message: "Its shifts will remain in the Work Log.",
+      confirmLabel: "Delete period",
+    })) return;
     if (!await deletePayrollPeriod(period.id)) {
       setMessage("Payroll period could not be deleted. Check its payment history and storage status.");
       return;
@@ -193,7 +199,11 @@ export default function PayrollPeriods() {
   }
 
   async function undoPayment(period, payment) {
-    if (!window.confirm("Undo this payment? The period balance and included shifts' Paid status will be recalculated.")) return;
+    if (!await confirm({
+      title: "Undo payroll payment?",
+      message: "The period balance and included shifts' Paid status will be recalculated.",
+      confirmLabel: "Undo payment",
+    })) return;
     if (!await undoPayrollPayment(period.id, payment.id)) {
       setMessage("Payment could not be undone. Check browser storage and try again.");
       return;

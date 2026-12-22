@@ -15,6 +15,7 @@ const unavailableStatuses = ["corrupt", "unavailable", "loading"];
 function getPersistentData(state) {
   return {
     shifts: state.shifts,
+    payRateHistory: state.payRateHistory,
     payrollPeriods: state.payrollPeriods,
     nextPayday: state.nextPayday,
     pondoTransactions: state.pondoTransactions,
@@ -67,6 +68,7 @@ export function PaceDataProvider({ children }) {
 
     return {
       shifts: state.shifts,
+      payRateHistory: state.payRateHistory,
       payrollPeriods: state.payrollPeriods,
       nextPayday: state.nextPayday,
       storageStatus: state.storageStatus,
@@ -89,6 +91,15 @@ export function PaceDataProvider({ children }) {
       async savePreferences(preferences) {
         return persist({ type: "preferences/save", preferences });
       },
+      async savePayRateEntry(entry) {
+        return persist({ type: "pay-rates/save", entry });
+      },
+      async resetPaceData() {
+        const result = await paceRepository.clear();
+        if (!result.ok) return false;
+        dispatch({ type: "data/reset" });
+        return true;
+      },
       async importPaceData(data) {
         const parsed = parsePaceBackup(data);
         if (!parsed.ok) return false;
@@ -101,6 +112,9 @@ export function PaceDataProvider({ children }) {
       },
       async addShift(shift) {
         return persist({ type: "shifts/add", shift });
+      },
+      async restoreShift(shift, periodId) {
+        return persist({ type: "shifts/restore", shift, periodId });
       },
       async updateShift(shift) {
         return persist({ type: "shifts/update", shift });
@@ -191,6 +205,12 @@ export function PaceDataProvider({ children }) {
     if (state.preferences.animations) delete document.documentElement.dataset.paceAnimations;
     else document.documentElement.dataset.paceAnimations = "off";
   }, [state.preferences.animations]);
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.dataset.paceTheme = state.preferences.theme;
+    }
+  }, [state.preferences.theme]);
 
   return <PaceDataContext.Provider value={value}>{children}</PaceDataContext.Provider>;
 }

@@ -6,6 +6,7 @@ import { PAY_RATES, SHIFT_HOURS } from "@/config/pay-rates";
 import { formatDateKey, formatMoney, formatShiftDate, getDeviceDateKey, parseLocalDate } from "@/lib/dashboard-data";
 import DatePickerField from "@/components/ui/DatePickerField";
 import { calculateShiftPayBreakdown } from "@/lib/pace-calculations.mjs";
+import { getAppliedRates, getPayRatesForDate } from "@/lib/pay-rate-history.mjs";
 import { detectShiftDateConflicts } from "@/lib/work-log.mjs";
 
 function getYesterdayKey() {
@@ -14,7 +15,7 @@ function getYesterdayKey() {
   return getDeviceDateKey(yesterday);
 }
 
-export default function ShiftDialog({ shift = null, existingShifts = [], onClose, onSave }) {
+export default function ShiftDialog({ shift = null, existingShifts = [], payRateHistory, onClose, onSave }) {
   const dialog = useRef(null);
   const submitting = useRef(false);
   const [date, setDate] = useState(() => shift?.date ?? getDeviceDateKey());
@@ -37,18 +38,24 @@ export default function ShiftDialog({ shift = null, existingShifts = [], onClose
     (shift.shiftType === "day" && !Number.isFinite(shift.overtimeHours)) ||
     (shift.shiftType === "day" && shift.overtimeHours > 0 && !Number.isFinite(shift.appliedOvertimeRate))
   );
-  const appliedRate = hasMatchingSnapshot && Number.isFinite(shift.appliedRate)
-    ? shift.appliedRate
-    : PAY_RATES[shiftType];
-  const appliedOvertimeRate = shiftType === "day"
-    ? (hasMatchingSnapshot && Number.isFinite(shift.appliedOvertimeRate)
-      ? shift.appliedOvertimeRate
-      : PAY_RATES.dayOvertime)
-    : null;
+  const currentRateEntry = getPayRatesForDate(payRateHistory, date);
+  const preserveSavedRate = hasMatchingSnapshot && shift.date === date && Number.isFinite(shift.appliedRate);
+  const selectedRates = preserveSavedRate
+    ? {
+      appliedRate: shift.appliedRate,
+      appliedBasicRate: shift.appliedBasicRate ?? (
+        shift.shiftType === "night" ? shift.appliedRate - PAY_RATES.nightDifferential : shift.appliedRate
+      ),
+      appliedOvertimeRate: shiftType === "day" ? shift.appliedOvertimeRate : null,
+    }
+    : getAppliedRates(currentRateEntry, shiftType);
+  const appliedRate = selectedRates?.appliedRate;
+  const appliedBasicRate = selectedRates?.appliedBasicRate;
+  const appliedOvertimeRate = selectedRates?.appliedOvertimeRate;
   const parsedOvertime = Number(overtimeHours);
   const validOvertime = Number.isFinite(parsedOvertime) && parsedOvertime >= 0 && parsedOvertime <= 24;
   const effectiveOvertime = shiftType === "day" && validOvertime ? parsedOvertime : 0;
-  const payBreakdown = missingRateSnapshot
+  const payBreakdown = missingRateSnapshot || !selectedRates
     ? null
     : calculateShiftPayBreakdown(shiftType, effectiveOvertime, {
       ...PAY_RATES,
@@ -61,6 +68,10 @@ export default function ShiftDialog({ shift = null, existingShifts = [], onClose
   async function submit(event) {
     event.preventDefault();
     if (submitting.current) return;
+    if (!selectedRates) {
+      setError("No confirmed rates are effective for this date. Add a rate history entry in Settings before saving.");
+      return;
+    }
     if (missingRateSnapshot) {
       setError("This shift is missing saved pay details and cannot be edited without changing its recorded earnings.");
       return;
@@ -84,6 +95,7 @@ export default function ShiftDialog({ shift = null, existingShifts = [], onClose
       shiftType,
       hours: SHIFT_HOURS,
       appliedRate,
+      appliedBasicRate,
       overtimeHours: effectiveOvertime,
       appliedOvertimeRate,
       amount: payBreakdown.total,
@@ -127,7 +139,12 @@ export default function ShiftDialog({ shift = null, existingShifts = [], onClose
             <div className="grid grid-cols-2 gap-2">
               {["day", "night"].map((type) => (
                 <button key={type} type="button" aria-pressed={shiftType === type} onClick={() => { setShiftType(type); setError(""); setDuplicateConfirmed(false); }} className={`min-h-11 rounded-control border px-3 text-sm font-bold capitalize transition-colors ${shiftType === type ? "border-purple bg-tint text-purple-deep" : "border-line bg-surface text-muted hover:bg-tint"}`}>
-                  {type} · {formatMoney(PAY_RATES[type])}
+                  {type} · {(() => {
+                    const rate = shift && shift.date === date && shift.shiftType === type && Number.isFinite(shift.appliedRate)
+                      ? shift.appliedRate
+                      : currentRateEntry?.[type];
+                    return Number.isFinite(rate) ? formatMoney(rate) : "Rate unavailable";
+                  })()}
                 </button>
               ))}
             </div>
@@ -135,13 +152,15 @@ export default function ShiftDialog({ shift = null, existingShifts = [], onClose
 
           <label className="grid gap-1.5 text-sm font-bold" htmlFor="shift-overtime">Overtime hours
             <input id="shift-overtime" type="number" inputMode="decimal" min="0" max="24" step="any" value={shiftType === "day" ? overtimeHours : "0"} disabled={shiftType === "night"} onChange={(event) => { setOvertimeHours(event.target.value); setError(""); }} aria-describedby="shift-ot-help" className="min-h-11 rounded-control border border-line bg-surface px-3 font-normal disabled:cursor-not-allowed disabled:bg-workspace disabled:text-muted" />
-            <span id="shift-ot-help" className="text-xs font-normal leading-5 text-muted">{shiftType === "day" ? `Day OT: ${formatMoney(PAY_RATES.dayOvertime)} per hour.` : "Night OT is disabled. Rate not confirmed yet."}</span>
+            <span id="shift-ot-help" className="text-xs font-normal leading-5 text-muted">{shiftType === "day" ? Number.isFinite(appliedOvertimeRate ?? currentRateEntry?.dayOvertime) ? `Day OT: ${formatMoney(appliedOvertimeRate ?? currentRateEntry?.dayOvertime)} per hour.` : "No confirmed Day OT rate is effective for this date." : "Night OT is disabled. Rate not confirmed yet."}</span>
           </label>
 
           <div className="rounded-control bg-tint px-4 py-3">
             <p className="text-xs font-bold text-muted">Salary breakdown</p>
             {missingRateSnapshot
               ? <p className="mt-1 font-display text-2xl font-medium tabular-nums">{formatMoney(shift.amount)}</p>
+              : !selectedRates
+                ? <p className="mt-1 text-sm font-semibold text-amber-900">No confirmed rates are effective for this date. Add a rate history entry in Settings before saving.</p>
               : validOvertime
                 ? <dl className="mt-2 space-y-1.5 text-sm">
                   <div className="flex justify-between gap-4"><dt>Base pay</dt><dd className="font-bold tabular-nums">{formatMoney(payBreakdown.basePay)}</dd></div>
@@ -157,7 +176,7 @@ export default function ShiftDialog({ shift = null, existingShifts = [], onClose
           {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
           <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
             <button type="button" onClick={onClose} className="min-h-11 rounded-full border border-line px-5 text-sm font-bold hover:bg-tint">Cancel</button>
-            <button type="submit" disabled={!validOvertime} className="min-h-11 rounded-full bg-accent px-5 text-sm font-bold text-white hover:bg-purple-deep disabled:cursor-not-allowed disabled:opacity-50">{conflicts.sameType && duplicateConfirmed ? "Save anyway" : isEditing ? "Save changes" : "Save shift"}</button>
+            <button type="submit" disabled={!validOvertime || !selectedRates} className="min-h-11 rounded-full bg-accent px-5 text-sm font-bold text-white hover:bg-purple-deep disabled:cursor-not-allowed disabled:opacity-50">{conflicts.sameType && duplicateConfirmed ? "Save anyway" : isEditing ? "Save changes" : "Save shift"}</button>
           </div>
         </form>
       </div>

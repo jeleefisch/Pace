@@ -94,6 +94,38 @@ test("period assignment defaults to in-range unpaid shifts not already assigned"
   }), updated);
 });
 
+test("unpaid payroll periods can be edited and deleted", () => {
+  const shift = makeShift("editable-shift", 600, "2026-12-10");
+  const created = paceReducer(
+    { ...initialPaceState, shifts: [shift] },
+    {
+      type: "payroll-periods/create",
+      period: {
+        id: "editable-period",
+        startDate: "2026-12-01",
+        endDate: "2026-12-15",
+        payday: "2026-12-20",
+      },
+    },
+  );
+  const updated = paceReducer(created, {
+    type: "payroll-periods/update",
+    period: {
+      id: "editable-period",
+      startDate: "2026-12-01",
+      endDate: "2026-12-16",
+      payday: "2026-12-22",
+    },
+  });
+  assert.equal(updated.payrollPeriods[0].endDate, "2026-12-16");
+  assert.equal(updated.payrollPeriods[0].payday, "2026-12-22");
+  assert.deepEqual(updated.payrollPeriods[0].shiftIds, [shift.id]);
+
+  const deleted = paceReducer(updated, { type: "payroll-periods/delete", id: "editable-period" });
+  assert.deepEqual(deleted.payrollPeriods, []);
+  assert.deepEqual(deleted.shifts, [shift]);
+});
+
 test("period expected totals use integer centavos and report each payment status", () => {
   const shifts = [makeShift("a", 0.1), makeShift("b", 0.2)];
   const base = makePeriod("period", ["a", "b"]);
@@ -203,7 +235,8 @@ test("v1 migration preserves existing records and older backups import with empt
   const loaded = readPaceData({ storage });
   assert.equal(loaded.status, "ready");
   assert.equal(loaded.version, CURRENT_VERSION);
-  assert.deepEqual(loaded.shifts, legacyData.shifts);
+  assert.equal(loaded.shifts[0].amount, legacyData.shifts[0].amount);
+  assert.equal(loaded.shifts[0].appliedBasicRate, 600);
   assert.deepEqual(loaded.payrollPeriods, []);
   assert.equal(storage.writes, 0);
 
@@ -211,7 +244,8 @@ test("v1 migration preserves existing records and older backups import with empt
   assert.equal(imported.ok, true);
   assert.equal(imported.data.version, CURRENT_VERSION);
   assert.deepEqual(imported.data.payrollPeriods, []);
-  assert.deepEqual(imported.data.shifts, legacyData.shifts);
+  assert.equal(imported.data.shifts[0].amount, legacyData.shifts[0].amount);
+  assert.equal(imported.data.shifts[0].appliedBasicRate, 600);
 
   const legacyDestination = createStorage(null);
   assert.equal(replacePaceData(legacyData, { storage: legacyDestination }), true);

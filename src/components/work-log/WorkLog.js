@@ -12,9 +12,11 @@ import Badge from "@/components/ui/Badge";
 import Card from "@/components/ui/Card";
 import ShiftDialog from "@/components/work-log/ShiftDialog";
 import EmptyStatePanel from "@/components/ui/EmptyStatePanel";
+import { useConfirmDialog } from "@/components/ui/ConfirmDialogProvider";
 
 export default function WorkLog() {
-  const { shifts, payrollPeriods, storageStatus, addShift, updateShift, deleteShift, setShiftPaid, playSound, celebrate } = useShifts();
+  const confirm = useConfirmDialog();
+  const { shifts, payrollPeriods, payRateHistory, storageStatus, addShift, restoreShift, updateShift, deleteShift, setShiftPaid, playSound, celebrate } = useShifts();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingShift, setEditingShift] = useState(null);
   const [currentMonth, setCurrentMonth] = useState("");
@@ -87,14 +89,24 @@ export default function WorkLog() {
       setSaveError("This shift belongs to a payroll period with payments. Undo those payments before deleting it.");
       return;
     }
-    if (!window.confirm(`Delete the ${shift.shiftType} shift on ${formatShiftDate(shift.date)}? You can undo this for 8 seconds.`)) return;
+    if (!await confirm({
+      title: "Delete shift?",
+      message: `Delete the ${shift.shiftType} shift on ${formatShiftDate(shift.date)}? You can undo this for 8 seconds.`,
+      confirmLabel: "Delete shift",
+    })) return;
     const deleted = await deleteShift(shift.id);
     if (!deleted) {
       setSaveError("Shift could not be deleted. It remains available in the list so you can retry.");
       return;
     }
     setSaveError("");
-    const undoEntry = { token: ++deleteToken.current, shift, expiresAt: Date.now() + 8000, error: "" };
+    const undoEntry = {
+      token: ++deleteToken.current,
+      shift,
+      periodId: period?.id,
+      expiresAt: Date.now() + 8000,
+      error: "",
+    };
     setDeletedShifts((current) => [
       ...current,
       undoEntry,
@@ -113,7 +125,7 @@ export default function WorkLog() {
       return;
     }
 
-    const restored = await addShift(restoredShifts[0]);
+    const restored = await restoreShift(restoredShifts[0], entry.periodId);
     undoInProgress.current = false;
     if (!restored) {
       setDeletedShifts((current) => current.map((item) => item.token === entry.token
@@ -192,7 +204,7 @@ export default function WorkLog() {
           <button type="button" onClick={() => undoDelete(entry)} className="min-h-9 rounded-full border border-line px-4 font-bold text-purple-deep hover:bg-tint">Undo</button>
         </div>)}
       </div>}
-      {dialogOpen && <ShiftDialog key={editingShift?.id ?? "new-shift"} shift={editingShift} existingShifts={shifts} onClose={() => setDialogOpen(false)} onSave={saveShift} />}
+      {dialogOpen && <ShiftDialog key={editingShift?.id ?? "new-shift"} shift={editingShift} existingShifts={shifts} payRateHistory={payRateHistory} onClose={() => setDialogOpen(false)} onSave={saveShift} />}
     </div>
   );
 }

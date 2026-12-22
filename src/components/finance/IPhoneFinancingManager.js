@@ -23,6 +23,7 @@ import {
 } from "@/lib/iphone-financing.mjs";
 import { getSavingsGoalBalance } from "@/lib/savings-ledger.mjs";
 import { fromCentavos, toCentavos } from "@/lib/payroll-periods.mjs";
+import { useConfirmDialog } from "@/components/ui/ConfirmDialogProvider";
 
 function createId(prefix) {
   return globalThis.crypto?.randomUUID?.() ?? `${prefix}-${Date.now()}-${Math.random()}`;
@@ -293,6 +294,7 @@ function FinanceSettings({ plan, average, comparisonAmount, onSave }) {
 }
 
 export default function IPhoneFinancingManager() {
+  const confirm = useConfirmDialog();
   const {
     iphoneFinancingPlan: plan,
     savingsGoals,
@@ -352,7 +354,11 @@ export default function IPhoneFinancingManager() {
 
   async function undoPayment(payment) {
     const label = payment.type === "down-payment" ? "down-payment" : `installment ${payment.installmentNumber}`;
-    if (!window.confirm(`Undo this ${label} payment? If it used iPhone savings, the linked withdrawal will also be reversed.`)) return;
+    if (!await confirm({
+      title: `Undo ${label} payment?`,
+      message: "If it used iPhone savings, the linked withdrawal will also be reversed.",
+      confirmLabel: "Undo payment",
+    })) return;
     if (!await undoIPhoneFinancingPayment(payment.id)) {
       setMessage("Payment remains recorded. The payment and linked savings history were left unchanged.");
     } else {

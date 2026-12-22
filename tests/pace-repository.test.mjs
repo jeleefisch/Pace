@@ -17,6 +17,10 @@ function createStorage(initialValue = null, { throwOnWrite = false } = {}) {
       if (throwOnWrite) throw new Error("storage write failed");
       value = nextValue;
     },
+    removeItem(key) {
+      assert.equal(key, PACE_STORAGE_KEY);
+      value = null;
+    },
     get value() {
       return value;
     },
@@ -80,4 +84,16 @@ test("invalid repository import changes nothing", async () => {
   assert.equal(typeof result.reason, "string");
   assert.equal(storage.value, original);
   assert.equal(storage.writes, 0);
+});
+
+test("repository clear removes only its Pace key and reports failures", async () => {
+  const storage = createStorage(JSON.stringify(validData));
+  const repository = createPaceRepository({ storage });
+  assert.deepEqual(await repository.clear(), { ok: true });
+  assert.deepEqual(await repository.getStatus(), { ok: true, status: "missing", reason: "" });
+
+  const blockedStorage = createStorage(JSON.stringify(validData));
+  blockedStorage.removeItem = () => { throw new Error("blocked"); };
+  const blockedRepository = createPaceRepository({ storage: blockedStorage });
+  assert.deepEqual(await blockedRepository.clear(), { ok: false, reason: "clear-blocked" });
 });

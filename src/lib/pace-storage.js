@@ -1,20 +1,23 @@
 /*
- * Schema: version, shifts, payrollPeriods, nextPayday, pondoTransactions,
- * savingsGoals, iphoneFinancingPlan, thirteenthMonthPriorPayByYear, and preferences.
+ * Schema: version, payRateHistory, shifts, payrollPeriods, nextPayday,
+ * pondoTransactions, savingsGoals, iphoneFinancingPlan,
+ * thirteenthMonthPriorPayByYear, and preferences.
  * Financing withdrawals link atomically to the iPhone savings ledger. Loads
  * never write; invalid or newer stored data is preserved rather than overwritten.
  */
-import { SHIFT_HOURS } from "../config/pay-rates.js";
+import { INITIAL_PAY_RATE_HISTORY, PAY_RATES, SHIFT_HOURS } from "../config/pay-rates.js";
 import { validateIPhoneFinancingPlan } from "./iphone-financing.mjs";
+import { isValidPayRateHistory } from "./pay-rate-history.mjs";
 import { fromCentavos, toCentavos, validatePayrollPeriods } from "./payroll-periods.mjs";
 import { validatePondoTransactions, validateSavingsGoals } from "./savings-ledger.mjs";
 
 export const PACE_STORAGE_KEY = "pace-local-data-v1";
-export const CURRENT_VERSION = 5;
+export const CURRENT_VERSION = 6;
 export const PACE_STORAGE_VERSION = CURRENT_VERSION;
 
 export const DEFAULT_PACE_DATA = {
   version: CURRENT_VERSION,
+  payRateHistory: INITIAL_PAY_RATE_HISTORY.map((entry) => ({ ...entry })),
   shifts: [],
   payrollPeriods: [],
   nextPayday: "",
@@ -24,7 +27,7 @@ export const DEFAULT_PACE_DATA = {
   thirteenthMonthPriorPay: 0,
   thirteenthMonthPriorPayYear: null,
   thirteenthMonthPriorPayByYear: {},
-  preferences: { soundEffects: true, celebrations: true, animations: true },
+  preferences: { soundEffects: true, celebrations: true, animations: true, theme: "light" },
 };
 
 const MIGRATIONS = Object.freeze({
@@ -108,6 +111,24 @@ const MIGRATIONS = Object.freeze({
     version: 5,
     iphoneFinancingPlan: data.iphoneFinancingPlan ?? null,
   }),
+  5: (data) => ({
+    ...data,
+    version: 6,
+    payRateHistory: data.payRateHistory ?? INITIAL_PAY_RATE_HISTORY.map((entry) => ({ ...entry })),
+    shifts: Array.isArray(data.shifts) ? data.shifts.map((shift) => {
+      if (!shift || typeof shift !== "object" || Array.isArray(shift) ||
+        Object.hasOwn(shift, "appliedBasicRate")) return shift;
+      const appliedBasicRate = Number.isFinite(shift.appliedRate)
+        ? shift.shiftType === "night"
+          ? shift.appliedRate - PAY_RATES.nightDifferential
+          : shift.appliedRate
+        : PAY_RATES.thirteenthMonthBasicPerShift;
+      return { ...shift, appliedBasicRate };
+    }) : data.shifts,
+    preferences: isPlainObject(data.preferences)
+      ? { ...data.preferences, theme: data.preferences.theme ?? "light" }
+      : data.preferences,
+  }),
 });
 
 function isPlainObject(value) {
@@ -161,10 +182,12 @@ export function validatePaceData(data) {
       typeof shift.paid !== "boolean" ||
       (shift.hours != null && shift.hours !== SHIFT_HOURS) ||
       (shift.appliedRate != null && (!Number.isFinite(shift.appliedRate) || shift.appliedRate <= 0)) ||
+      (shift.appliedBasicRate != null && (!Number.isFinite(shift.appliedBasicRate) || shift.appliedBasicRate <= 0 || shift.appliedBasicRate > MAX_STORED_AMOUNT)) ||
       (shift.overtimeHours != null && (!Number.isFinite(shift.overtimeHours) || shift.overtimeHours < 0 || shift.overtimeHours > 24 || (shift.shiftType === "night" && shift.overtimeHours !== 0))) ||
       (shift.appliedOvertimeRate != null && (!Number.isFinite(shift.appliedOvertimeRate) || shift.appliedOvertimeRate < 0 || shift.shiftType === "night" && shift.appliedOvertimeRate !== 0)),
     ) ||
     !validatePayrollPeriods(data.payrollPeriods, data.shifts) ||
+    !isValidPayRateHistory(data.payRateHistory) ||
     typeof data.nextPayday !== "string" || (data.nextPayday !== "" && !isDateKey(data.nextPayday)) ||
     !validatePondoTransactions(data.pondoTransactions) ||
     !validateSavingsGoals(data.savingsGoals) ||
@@ -178,7 +201,8 @@ export function validatePaceData(data) {
     !isPlainObject(data.preferences) ||
     typeof data.preferences.soundEffects !== "boolean" ||
     typeof data.preferences.celebrations !== "boolean" ||
-    typeof data.preferences.animations !== "boolean"
+    typeof data.preferences.animations !== "boolean" ||
+    !["light", "dark", "system"].includes(data.preferences.theme)
   ) return false;
 
   return true;
@@ -189,6 +213,7 @@ export function normalizePaceData(value) {
   if (Object.hasOwn(value, "preferences") && !isPlainObject(value.preferences)) return null;
   if (value.version === CURRENT_VERSION && !Object.hasOwn(value, "thirteenthMonthPriorPayByYear")) return null;
   if (value.version === CURRENT_VERSION && !Object.hasOwn(value, "iphoneFinancingPlan")) return null;
+  if (value.version === CURRENT_VERSION && !Object.hasOwn(value, "payRateHistory")) return null;
   const normalized = {
     ...DEFAULT_PACE_DATA,
     ...value,
@@ -284,6 +309,17 @@ export function replacePaceData(data, { storage } = {}) {
     const targetStorage = getStorage(storage);
     if (!targetStorage) return false;
     targetStorage.setItem(PACE_STORAGE_KEY, JSON.stringify(result.data));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearPaceData({ storage } = {}) {
+  try {
+    const targetStorage = getStorage(storage);
+    if (!targetStorage) return false;
+    targetStorage.removeItem(PACE_STORAGE_KEY);
     return true;
   } catch {
     return false;

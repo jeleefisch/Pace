@@ -9,10 +9,12 @@ import Card from "@/components/ui/Card";
 import MoneyTransactionDialog from "@/components/finance/MoneyTransactionDialog";
 import EmptyStatePanel from "@/components/ui/EmptyStatePanel";
 import OrbitArt from "@/components/ui/OrbitArt";
+import { useConfirmDialog } from "@/components/ui/ConfirmDialogProvider";
 
 const entryLabels = [{ value: "in", label: "Money in" }, { value: "out", label: "Money out" }];
 
 export default function PondoLedger() {
+  const confirm = useConfirmDialog();
   const { pondoTransactions, pondoBalance, upsertPondoTransaction, deletePondoTransaction, storageStatus, playSound } = usePondo();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -32,7 +34,11 @@ export default function PondoLedger() {
   }
 
   async function confirmDelete(entry) {
-    if (!window.confirm(`Delete this ${entry.type === "in" ? "money-in" : "money-out"} entry from ${formatShiftDate(entry.date)}?`)) return;
+    if (!await confirm({
+      title: "Delete Pondo entry?",
+      message: `Delete this ${entry.type === "in" ? "money-in" : "money-out"} entry from ${formatShiftDate(entry.date)}?`,
+      confirmLabel: "Delete entry",
+    })) return;
     if (!await deletePondoTransaction(entry.id)) setMessage("This entry cannot be deleted because it would make the Pondo balance negative at some point in the history.");
     else setMessage("");
   }

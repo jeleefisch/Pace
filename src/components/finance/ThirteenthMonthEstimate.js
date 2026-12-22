@@ -81,7 +81,7 @@ export default function ThirteenthMonthEstimate() {
             </select>
           </label>
           <dl className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-control border border-line bg-paper p-4"><dt className="text-sm font-bold text-muted">Pace shifts this year</dt><dd className="mt-1 font-display text-2xl font-medium">{yearShifts.length} · {formatMoney(breakdown.totalBasicPay - priorPayForYear)}</dd><p className="mt-1 text-xs text-muted">Paid and unpaid shifts · PHP {PAY_RATES.thirteenthMonthBasicPerShift} basic pay each</p></div>
+            <div className="rounded-control border border-line bg-paper p-4"><dt className="text-sm font-bold text-muted">Pace shifts this year</dt><dd className="mt-1 font-display text-2xl font-medium">{yearShifts.length} · {formatMoney(breakdown.totalBasicPay - priorPayForYear)}</dd><p className="mt-1 text-xs text-muted">Paid and unpaid shifts · saved basic pay on each shift</p></div>
             <div className="rounded-control border border-line bg-paper p-4"><dt className="text-sm font-bold text-muted">Basic pay from before Pace</dt><dd className="mt-1 font-display text-2xl font-medium">{formatMoney(priorPayForYear)}</dd><p className="mt-1 text-xs text-muted">{hasPriorPayForYear ? `Recorded for ${year}.` : `Not recorded for ${year}; optional.`}</p></div>
           </dl>
           <section aria-labelledby="thirteenth-month-breakdown" className="mt-5 rounded-control border border-line bg-paper p-4">
@@ -103,7 +103,7 @@ export default function ThirteenthMonthEstimate() {
             </ul>
             <p className="mt-3 border-t border-line pt-3 text-sm font-semibold">Total contribution · {formatMoney(breakdown.contributionTotal)}</p>
           </section>
-          <p className="mt-4 text-sm font-semibold">Calculation: (PHP {PAY_RATES.thirteenthMonthBasicPerShift} basic pay per shift + pre-Pace basic pay for {year}) ÷ 12.</p>
+          <p className="mt-4 text-sm font-semibold">Calculation: (saved basic pay per shift + pre-Pace basic pay for {year}) ÷ 12.</p>
           <PriorPayField key={`${year}-${priorPayForYear}`} value={priorPayForYear} year={year} onSave={(amount) => saveThirteenthMonthPriorPay(amount, year)} />
           <p className="mt-4 flex items-start gap-2 border-t border-line pt-4 text-sm leading-6 text-muted"><Info aria-hidden="true" size={17} className="mt-0.5 shrink-0 text-purple" />This is an estimate and may differ from company policy. Basic pay is PHP {PAY_RATES.thirteenthMonthBasicPerShift} per shift for both day and night. Night differential and overtime are excluded. This estimate is not added to Pondo.</p>
         </div>

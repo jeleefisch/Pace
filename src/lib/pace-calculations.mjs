@@ -71,7 +71,10 @@ export function calculateDailyShiftEarnings(shifts, daysInMonth) {
 
 // The 13th-month basic-pay component always uses the configured basic rate per shift.
 export function calculateThirteenthMonthBasicPay(shifts) {
-  return roundMoney(shifts.length * PAY_RATES.thirteenthMonthBasicPerShift);
+  return roundMoney(shifts.reduce((total, shift) =>
+    total + (Number.isFinite(shift.appliedBasicRate)
+      ? shift.appliedBasicRate
+      : PAY_RATES.thirteenthMonthBasicPerShift), 0));
 }
 
 export function getShiftsForYear(shifts, year) {
@@ -95,15 +98,21 @@ export function calculateThirteenthMonthBreakdown(shifts, year, priorBasicPay) {
   }
   const yearShifts = getShiftsForYear(shifts, year);
   const monthlyCounts = Array(12).fill(0);
+  const monthlyBasicPay = Array(12).fill(0);
   for (const shift of yearShifts) {
     const month = Number(shift.date.slice(5, 7));
-    if (Number.isInteger(month) && month >= 1 && month <= 12) monthlyCounts[month - 1] += 1;
+    if (Number.isInteger(month) && month >= 1 && month <= 12) {
+      monthlyCounts[month - 1] += 1;
+      monthlyBasicPay[month - 1] += Number.isFinite(shift.appliedBasicRate)
+        ? shift.appliedBasicRate
+        : PAY_RATES.thirteenthMonthBasicPerShift;
+    }
   }
   const monthlyContributions = monthlyCounts.map((shiftCount, index) => ({
     month: index + 1,
     shiftCount,
-    basicPay: shiftCount * PAY_RATES.thirteenthMonthBasicPerShift,
-    contribution: roundMoney((shiftCount * PAY_RATES.thirteenthMonthBasicPerShift) / 12),
+    basicPay: roundMoney(monthlyBasicPay[index]),
+    contribution: roundMoney(monthlyBasicPay[index] / 12),
   }));
   const priorContribution = roundMoney(priorBasicPay / 12);
   const estimate = calculateThirteenthMonth(yearShifts, year, priorBasicPay);

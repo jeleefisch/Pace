@@ -45,12 +45,47 @@ test("reducer handles load, storage status, and shift actions without mutating p
   assert.equal(status.storageReason, "write-blocked");
 });
 
+test("undoing a deleted shift restores its unpaid payroll-period assignment", () => {
+  const shift = {
+    id: "shift-1",
+    date: "2026-12-10",
+    shiftType: "day",
+    amount: 600,
+    appliedRate: 600,
+    appliedBasicRate: 600,
+    overtimeHours: 0,
+    appliedOvertimeRate: 93.75,
+    paid: false,
+  };
+  const period = {
+    id: "period-1",
+    startDate: "2026-12-01",
+    endDate: "2026-12-15",
+    payday: "2026-12-20",
+    shiftIds: [shift.id],
+    payments: [],
+    shiftPaidStatusSnapshot: null,
+  };
+  const original = { ...initialPaceState, shifts: [shift], payrollPeriods: [period] };
+  const deleted = paceReducer(original, { type: "shifts/delete", id: shift.id });
+  assert.deepEqual(deleted.payrollPeriods[0].shiftIds, []);
+
+  const restored = paceReducer(deleted, {
+    type: "shifts/restore",
+    shift,
+    periodId: period.id,
+  });
+  assert.deepEqual(restored.shifts[0], shift);
+  assert.deepEqual(restored.payrollPeriods[0].shiftIds, [shift.id]);
+  assert.deepEqual(original.payrollPeriods[0].shiftIds, [shift.id]);
+});
+
 test("reducer saves valid paydays and preferences and rejects invalid values", () => {
   const payday = paceReducer(initialPaceState, { type: "payday/save", value: "2026-12-21" });
   assert.equal(payday.nextPayday, "2026-12-21");
   assert.equal(paceReducer(payday, { type: "payday/save", value: "2026-02-30" }), payday);
 
-  const preferences = { soundEffects: false, celebrations: true, animations: false };
+  const preferences = { soundEffects: false, celebrations: true, animations: false, theme: "dark" };
   const updated = paceReducer(payday, { type: "preferences/save", preferences });
   assert.deepEqual(updated.preferences, preferences);
   assert.notEqual(updated.preferences, preferences);
@@ -80,9 +115,16 @@ test("Pondo reducer actions preserve nonnegative balances", () => {
   }), spent);
   assert.equal(paceReducer(spent, { type: "pondo/delete", id: "in" }), spent);
 
-  const restored = paceReducer(spent, { type: "pondo/delete", id: "out" });
-  assert.equal(restored.pondoTransactions.length, 1);
-  assert.equal(restored.pondoTransactions[0].id, "in");
+  const edited = paceReducer(spent, {
+    type: "pondo/upsert",
+    item: { id: "out", date: "2026-12-21", type: "out", amount: 50 },
+  });
+  assert.equal(edited.pondoTransactions.find((item) => item.id === "out").amount, 50);
+  assert.equal(edited.pondoTransactions.reduce((sum, item) => sum + (item.type === "in" ? item.amount : -item.amount), 0), 50);
+
+  const deleted = paceReducer(edited, { type: "pondo/delete", id: "out" });
+  assert.equal(deleted.pondoTransactions.length, 1);
+  assert.equal(deleted.pondoTransactions[0].id, "in");
 });
 
 test("savings reducer actions prevent negative balances and keep one iPhone goal", () => {
@@ -92,6 +134,13 @@ test("savings reducer actions prevent negative balances and keep one iPhone goal
   assert.equal(duplicate, saved);
   assert.equal(saved.savingsGoals.filter((item) => item.kind === "iphone").length, 1);
   assert.deepEqual(calculateSavingsTotals(saved.savingsGoals), { saved: 100, target: 1000 });
+
+  const editedGoal = paceReducer(saved, {
+    type: "savings-goals/save",
+    goal: { ...goal, name: "Updated iPhone", target: 1200 },
+  });
+  assert.equal(editedGoal.savingsGoals[0].name, "Updated iPhone");
+  assert.equal(editedGoal.savingsGoals[0].target, 1200);
 
   const negative = paceReducer(saved, {
     type: "savings-goals/save",
@@ -132,6 +181,7 @@ test("import replacement and celebration actions are immutable", () => {
       paid: false,
     }],
     payrollPeriods: [],
+    payRateHistory: initialPaceState.payRateHistory,
     nextPayday: "",
     pondoTransactions: [{ id: "fund", date: "2026-12-21", type: "in", amount: 50 }],
     savingsGoals: [makeGoal("standard")],
@@ -139,7 +189,7 @@ test("import replacement and celebration actions are immutable", () => {
     thirteenthMonthPriorPay: 500,
     thirteenthMonthPriorPayYear: 2025,
     thirteenthMonthPriorPayByYear: { "2025": 500 },
-    preferences: { soundEffects: true, celebrations: false, animations: true },
+    preferences: { soundEffects: true, celebrations: false, animations: true, theme: "light" },
   };
   const original = structuredClone(initialPaceState);
   const imported = paceReducer(initialPaceState, { type: "import/replace", data: importedData });

@@ -14,6 +14,7 @@ import SavingsGoalDialog from "@/components/finance/SavingsGoalDialog";
 import SavingsTransferDialog from "@/components/finance/SavingsTransferDialog";
 import EmptyStatePanel from "@/components/ui/EmptyStatePanel";
 import OrbitArt from "@/components/ui/OrbitArt";
+import { useConfirmDialog } from "@/components/ui/ConfirmDialogProvider";
 
 const transactionLabels = [{ value: "contribution", label: "Contribution" }, { value: "withdrawal", label: "Withdrawal" }];
 
@@ -76,6 +77,7 @@ function GoalCard({ goal, goalNames, archived, canTransfer, onEdit, onArchive, o
 }
 
 export default function SavingsGoalManager({ iphoneOnly = false }) {
+  const confirm = useConfirmDialog();
   const {
     savingsGoals,
     saveSavingsGoal,
@@ -138,7 +140,11 @@ export default function SavingsGoalManager({ iphoneOnly = false }) {
       setMessage(`Withdraw or transfer the remaining ${formatMoney(getSavingsGoalBalance(goal))} from ${goal.name} before archiving it.`);
       return;
     }
-    if (!window.confirm(`Archive “${goal.name}”? Its transaction history will be kept.`)) return;
+    if (!await confirm({
+      title: "Archive savings goal?",
+      message: `Archive “${goal.name}”? Its transaction history will be kept.`,
+      confirmLabel: "Archive goal",
+    })) return;
     if (!await deleteSavingsGoal(goal.id)) {
       setMessage("This goal could not be archived. Its history and balance have been left unchanged.");
       return;
@@ -155,7 +161,11 @@ export default function SavingsGoalManager({ iphoneOnly = false }) {
   }
 
   async function confirmDeleteTransaction(goal, transaction) {
-    if (!window.confirm(`Delete this ${transaction.type} from ${formatShiftDate(transaction.date)}?`)) return;
+    if (!await confirm({
+      title: "Delete savings transaction?",
+      message: `Delete this ${transaction.type} from ${formatShiftDate(transaction.date)}?`,
+      confirmLabel: "Delete transaction",
+    })) return;
     const updated = { ...goal, transactions: goal.transactions.filter((item) => item.id !== transaction.id) };
     if (!await saveSavingsGoal(updated)) setMessage("That entry cannot be deleted because it would make this goal balance negative at some point in its history.");
     else setMessage("");
@@ -172,7 +182,11 @@ export default function SavingsGoalManager({ iphoneOnly = false }) {
   }
 
   async function confirmUndoTransfer(transferId) {
-    if (!window.confirm("Undo this transfer? Both linked entries will be removed together.")) return;
+    if (!await confirm({
+      title: "Undo savings transfer?",
+      message: "Both linked entries will be removed together.",
+      confirmLabel: "Undo transfer",
+    })) return;
     if (!await undoSavingsTransfer(transferId)) {
       setMessage("This transfer remains recorded. It cannot be undone if doing so would make either goal's balance negative; replenish the receiving goal first.");
     } else {

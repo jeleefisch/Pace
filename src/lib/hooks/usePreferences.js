@@ -7,6 +7,8 @@ export function usePreferences() {
   return {
     preferences: pace.preferences,
     savePreferences: pace.savePreferences,
+    payRateHistory: pace.payRateHistory,
+    savePayRateEntry: pace.savePayRateEntry,
     nextPayday: pace.nextPayday,
     saveNextPayday: pace.saveNextPayday,
     storageStatus: pace.storageStatus,

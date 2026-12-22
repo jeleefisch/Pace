@@ -5,52 +5,100 @@
   --background: #f8f6fa;
   --foreground: #282239;
   --primary: #654d92;
-  --color-ink: #282239;
-  --color-muted: #62596f;
-  --color-purple: #60498b;
-  --color-purple-deep: #48376b;
-  --color-lavender: #e9e0f7;
-  --color-blue: #a7bbdc;
-  --color-blue-ink: #3d527a;
-  --color-paper: #fbf9f6;
-  --color-surface: #fffefa;
-  --color-line: #e4ddeb;
-  --color-workspace: #f8f6fa;
-  --color-accent: #654d92;
-  --color-selection: #ebe3f6;
-  --color-tint: #f3eef9;
-  --color-blue-tint: #eaf0f9;
+  --pace-ink: #282239;
+  --pace-muted: #62596f;
+  --pace-purple: #60498b;
+  --pace-purple-deep: #48376b;
+  --pace-lavender: #e9e0f7;
+  --pace-blue: #a7bbdc;
+  --pace-blue-ink: #3d527a;
+  --pace-paper: #fbf9f6;
+  --pace-surface: #fffefa;
+  --pace-line: #e4ddeb;
+  --pace-workspace: #f8f6fa;
+  --pace-accent: #654d92;
+  --pace-selection: #ebe3f6;
+  --pace-tint: #f3eef9;
+  --pace-blue-tint: #eaf0f9;
   --radius-panel: 1.375rem;
   --radius-control: 0.75rem;
-  --shadow-panel: 0 2px 5px #32234306, 0 12px 28px #32234306;
+  --pace-shadow-panel: 0 2px 5px #32234306, 0 12px 28px #32234306;
   --ease-pace: cubic-bezier(.22, 1, .36, 1);
   --animate-pace-reveal: pace-reveal 300ms var(--ease-pace) backwards;
+}
+
+:root[data-pace-theme="dark"] {
+  color-scheme: dark;
+  --background: #15121c;
+  --foreground: #f1edf7;
+  --primary: #c0a9ef;
+  --pace-ink: #f1edf7;
+  --pace-muted: #b7aec5;
+  --pace-purple: #c0a9ef;
+  --pace-purple-deep: #d3c4f4;
+  --pace-lavender: #342b45;
+  --pace-blue: #a7bbdc;
+  --pace-blue-ink: #c3d1ea;
+  --pace-paper: #211d2b;
+  --pace-surface: #211d2b;
+  --pace-line: #40384c;
+  --pace-workspace: #15121c;
+  --pace-accent: #755e9f;
+  --pace-selection: #403453;
+  --pace-tint: #30283e;
+  --pace-blue-tint: #273143;
+  --pace-shadow-panel: 0 2px 6px #00000030, 0 12px 28px #00000020;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-pace-theme="system"] {
+    color-scheme: dark;
+    --background: #15121c;
+    --foreground: #f1edf7;
+    --primary: #c0a9ef;
+    --pace-ink: #f1edf7;
+    --pace-muted: #b7aec5;
+    --pace-purple: #c0a9ef;
+    --pace-purple-deep: #d3c4f4;
+    --pace-lavender: #342b45;
+    --pace-blue: #a7bbdc;
+    --pace-blue-ink: #c3d1ea;
+    --pace-paper: #211d2b;
+    --pace-surface: #211d2b;
+    --pace-line: #40384c;
+    --pace-workspace: #15121c;
+    --pace-accent: #755e9f;
+    --pace-selection: #403453;
+    --pace-tint: #30283e;
+    --pace-blue-tint: #273143;
+    --pace-shadow-panel: 0 2px 6px #00000030, 0 12px 28px #00000020;
+  }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-ink: #282239;
-  --color-muted: #62596f;
-  --color-purple: #60498b;
-  --color-purple-deep: #48376b;
-  --color-lavender: #e9e0f7;
-  --color-blue: #a7bbdc;
-  --color-blue-ink: #3d527a;
-  --color-paper: #fbf9f6;
-  --color-surface: #fffefa;
-  --color-line: #e4ddeb;
-  --color-workspace: #f8f6fa;
-  --color-accent: #654d92;
-  --color-selection: #ebe3f6;
-  --color-tint: #f3eef9;
-  --color-blue-tint: #eaf0f9;
+  --color-ink: var(--pace-ink);
+  --color-muted: var(--pace-muted);
+  --color-purple: var(--pace-purple);
+  --color-purple-deep: var(--pace-purple-deep);
+  --color-lavender: var(--pace-lavender);
+  --color-blue: var(--pace-blue);
+  --color-blue-ink: var(--pace-blue-ink);
+  --color-paper: var(--pace-paper);
+  --color-surface: var(--pace-surface);
+  --color-line: var(--pace-line);
+  --color-workspace: var(--pace-workspace);
+  --color-accent: var(--pace-accent);
+  --color-selection: var(--pace-selection);
+  --color-tint: var(--pace-tint);
+  --color-blue-tint: var(--pace-blue-tint);
   --font-sans: var(--font-manrope);
   --font-display: var(--font-newsreader);
   --font-mono: var(--font-dm-mono);
   --radius-panel: 1.375rem;
   --radius-control: 0.75rem;
-  --shadow-panel: 0 2px 5px #32234306, 0 12px 28px #32234306;
+  --shadow-panel: var(--pace-shadow-panel);
   --ease-pace: cubic-bezier(.22, 1, .36, 1);
   --animate-pace-reveal: pace-reveal 300ms var(--ease-pace) backwards;
   --animate-pace-progress: pace-progress 480ms var(--ease-pace) both;
@@ -89,13 +137,13 @@
   }
 
   :where(button, a, input, select, textarea):focus-visible {
-    outline: 2px solid var(--color-purple);
+    outline: 2px solid var(--pace-purple);
     outline-offset: 3px;
   }
 
   ::selection {
-    background: var(--color-lavender);
-    color: var(--color-purple-deep);
+    background: var(--pace-lavender);
+    color: var(--pace-purple-deep);
   }
 
   dialog[data-pace-dialog] {
@@ -131,11 +179,11 @@
   @media (pointer: fine) {
     * {
       scrollbar-width: thin;
-      scrollbar-color: var(--color-accent) var(--color-tint);
+      scrollbar-color: var(--pace-accent) var(--pace-tint);
     }
 
     *:hover {
-      scrollbar-color: var(--color-purple) var(--color-tint);
+      scrollbar-color: var(--pace-purple) var(--pace-tint);
     }
 
     *::-webkit-scrollbar {
@@ -150,7 +198,7 @@
 
     *::-webkit-scrollbar-thumb {
       border-radius: 999px;
-      background: var(--color-accent);
+      background: var(--pace-accent);
     }
 
     *::-webkit-scrollbar-thumb:hover {

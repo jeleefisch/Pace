@@ -4,6 +4,7 @@ import {
   CURRENT_VERSION,
   DEFAULT_PACE_DATA,
   PACE_STORAGE_KEY,
+  clearPaceData,
   migratePaceData,
   parsePaceBackup,
   readPaceData,
@@ -26,6 +27,10 @@ function createStorage(initialValue = null, { throwOnWrite = false } = {}) {
       if (throwOnWrite) throw new Error("storage write failed");
       value = nextValue;
     },
+    removeItem(key) {
+      assert.equal(key, PACE_STORAGE_KEY);
+      value = null;
+    },
     get value() {
       return value;
     },
@@ -42,6 +47,7 @@ const validData = {
     date: "2026-12-20",
     shiftType: "day",
     amount: 600,
+    appliedBasicRate: 600,
     paid: false,
   }],
   pondoTransactions: [{
@@ -68,13 +74,21 @@ const validData = {
   thirteenthMonthPriorPay: 1200,
   thirteenthMonthPriorPayYear: 2025,
   thirteenthMonthPriorPayByYear: { "2025": 1200 },
-  preferences: { soundEffects: false, celebrations: true, animations: false },
+  preferences: { soundEffects: false, celebrations: true, animations: false, theme: "light" },
 };
 
 test('"{}" loads as valid empty data', () => {
   const storage = createStorage("{}");
   assert.deepEqual(readPaceData({ storage }), { status: "ready", ...DEFAULT_PACE_DATA });
   assert.equal(storage.writes, 0);
+});
+
+test("reset removes only Pace's storage key", () => {
+  const storage = createStorage(JSON.stringify(validData));
+  const otherValues = new Map([["another-app", "keep"]]);
+  assert.equal(clearPaceData({ storage }), true);
+  assert.equal(storage.value, null);
+  assert.equal(otherValues.get("another-app"), "keep");
 });
 
 test("stored malformed, invalid, and newer data is rejected without writes", () => {
@@ -132,7 +146,7 @@ test("a failed storage write reports failure", () => {
   assert.equal(storage.writes, 1);
 });
 
-test("read applies injected v0-to-v5 migrations to a copy without writing", () => {
+test("read applies injected v0-to-v6 migrations to a copy without writing", () => {
   const versionZeroData = { ...validData, version: 0 };
   const storage = createStorage(JSON.stringify(versionZeroData));
   const migrations = {
@@ -141,6 +155,7 @@ test("read applies injected v0-to-v5 migrations to a copy without writing", () =
     2: (data) => ({ ...data, version: 3 }),
     3: (data) => ({ ...data, version: 4 }),
     4: (data) => ({ ...data, version: 5 }),
+    5: (data) => ({ ...data, version: 6 }),
   };
 
   assert.deepEqual(readPaceData({ storage, migrations }), { status: "ready", ...validData });

@@ -1,4 +1,6 @@
 import { roundMoney } from "./pace-calculations.mjs";
+import { getInitialPayRateHistory } from "./pay-rate-history.mjs";
+import { isValidPayRateHistory, addPayRateHistoryEntry } from "./pay-rate-history.mjs";
 import { toCentavos } from "./payroll-periods.mjs";
 import {
   getDefaultPayrollShiftIds,
@@ -24,6 +26,7 @@ import {
 const MAX_STORED_AMOUNT = 100_000_000;
 
 export const initialPaceState = {
+  payRateHistory: getInitialPayRateHistory(),
   shifts: [],
   payrollPeriods: [],
   nextPayday: "",
@@ -33,7 +36,7 @@ export const initialPaceState = {
   thirteenthMonthPriorPay: 0,
   thirteenthMonthPriorPayYear: null,
   thirteenthMonthPriorPayByYear: {},
-  preferences: { soundEffects: true, celebrations: true, animations: true },
+  preferences: { soundEffects: true, celebrations: true, animations: true, theme: "light" },
   storageStatus: "loading",
   storageReason: "",
   celebrationEvent: null,
@@ -88,6 +91,7 @@ function isValidGoal(goal) {
 
 function canReplaceData(data) {
   return Boolean(
+    isValidPayRateHistory(data.payRateHistory) &&
     data &&
     Array.isArray(data.shifts) &&
     new Set(data.shifts.map((shift) => shift?.id)).size === data.shifts.length &&
@@ -119,12 +123,21 @@ function canReplaceData(data) {
     data.preferences &&
     typeof data.preferences.soundEffects === "boolean" &&
     typeof data.preferences.celebrations === "boolean" &&
-    typeof data.preferences.animations === "boolean"
+    typeof data.preferences.animations === "boolean" &&
+    ["light", "dark", "system"].includes(data.preferences.theme)
   );
 }
 
 export function paceReducer(state, action) {
   switch (action.type) {
+    case "data/reset":
+      return {
+        ...initialPaceState,
+        payRateHistory: getInitialPayRateHistory(),
+        preferences: { ...initialPaceState.preferences },
+        storageStatus: "missing",
+        storageReason: "",
+      };
     case "load/complete":
       return {
         ...state,
@@ -138,6 +151,22 @@ export function paceReducer(state, action) {
       return hasValidShiftTypeAndOvertime(action.shift) && !state.shifts.some((shift) => shift.id === action.shift.id)
         ? { ...state, shifts: [action.shift, ...state.shifts] }
         : state;
+    case "shifts/restore": {
+      if (!hasValidShiftTypeAndOvertime(action.shift) || state.shifts.some((shift) => shift.id === action.shift.id)) {
+        return state;
+      }
+      const period = typeof action.periodId === "string"
+        ? state.payrollPeriods.find((item) => item.id === action.periodId)
+        : null;
+      if (period && hasPayrollPayments(period)) return state;
+      const shifts = [action.shift, ...state.shifts];
+      const payrollPeriods = period
+        ? state.payrollPeriods.map((item) => item.id === period.id
+          ? { ...item, shiftIds: [...item.shiftIds, action.shift.id] }
+          : item)
+        : state.payrollPeriods;
+      return validatePayrollPeriods(payrollPeriods, shifts) ? { ...state, shifts, payrollPeriods } : state;
+    }
     case "shifts/update": {
       const current = state.shifts.find((shift) => shift.id === action.shift?.id);
       const lockedPeriod = state.payrollPeriods.find((period) =>
@@ -267,6 +296,10 @@ export function paceReducer(state, action) {
       return typeof action.value === "string" && (action.value === "" || isValidDateKey(action.value))
         ? { ...state, nextPayday: action.value }
         : state;
+    case "pay-rates/save": {
+      const payRateHistory = addPayRateHistoryEntry(state.payRateHistory, action.entry);
+      return payRateHistory ? { ...state, payRateHistory } : state;
+    }
     case "pondo/upsert": {
       if (!action.item || !Number.isFinite(action.item.amount) || action.item.amount > MAX_STORED_AMOUNT || !["in", "out"].includes(action.item.type)) return state;
       const item = { ...action.item, amount: roundMoney(action.item.amount) };
@@ -508,7 +541,8 @@ export function paceReducer(state, action) {
       return action.preferences &&
         typeof action.preferences.soundEffects === "boolean" &&
         typeof action.preferences.celebrations === "boolean" &&
-        typeof action.preferences.animations === "boolean"
+      typeof action.preferences.animations === "boolean" &&
+      ["light", "dark", "system"].includes(action.preferences.theme)
         ? { ...state, preferences: { ...action.preferences } }
         : state;
     case "thirteenth-month/save":

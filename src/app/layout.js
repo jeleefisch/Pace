@@ -1,6 +1,7 @@
 import { DM_Mono, Manrope, Newsreader } from "next/font/google";
 import AppShell from "@/components/layout/AppShell";
 import { PaceDataProvider } from "@/components/data/PaceDataProvider";
+import { ConfirmDialogProvider } from "@/components/ui/ConfirmDialogProvider";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -37,7 +38,9 @@ export default function RootLayout({ children }) {
     >
       <body className="min-h-full">
         <PaceDataProvider>
-          <AppShell>{children}</AppShell>
+          <ConfirmDialogProvider>
+            <AppShell>{children}</AppShell>
+          </ConfirmDialogProvider>
         </PaceDataProvider>
       </body>
     </html>

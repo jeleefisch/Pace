@@ -3,6 +3,7 @@ import {
   readPaceData,
   readRawPaceData,
   replacePaceData,
+  clearPaceData,
   writePaceData,
 } from "./pace-storage.js";
 
@@ -60,6 +61,16 @@ export function createPaceRepository(options) {
         return { ok: true, status: result.status, reason: result.reason ?? "" };
       } catch (error) {
         return { ok: false, reason: getErrorReason(error, "status-unavailable"), status: "unavailable" };
+      }
+    },
+
+    async clear() {
+      try {
+        return clearPaceData(options)
+          ? { ok: true }
+          : { ok: false, reason: "clear-blocked" };
+      } catch (error) {
+        return { ok: false, reason: getErrorReason(error, "clear-failed") };
       }
     },
   };

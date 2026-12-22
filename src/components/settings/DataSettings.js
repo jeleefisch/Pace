@@ -1,28 +1,42 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Database, Download, FileUp } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Database, Download, FileUp, RotateCcw } from "lucide-react";
 import { usePaceData } from "@/components/data/PaceDataProvider";
+import { useConfirmDialog } from "@/components/ui/ConfirmDialogProvider";
 import { useStorageStatus } from "@/lib/hooks/useStorageStatus";
 import { getDeviceDateKey } from "@/lib/dashboard-data";
 import { DEFAULT_PACE_DATA, PACE_STORAGE_VERSION, parsePaceBackup, readPaceData, readRawPaceData } from "@/lib/pace-storage";
 import Card from "@/components/ui/Card";
 
 function downloadText(name, text) {
-  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  try {
+    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export default function DataSettings() {
   const { storageStatus, storageReason } = useStorageStatus();
-  const { importPaceData, shifts, payrollPeriods, nextPayday, pondoTransactions, savingsGoals, thirteenthMonthPriorPay, thirteenthMonthPriorPayYear, thirteenthMonthPriorPayByYear, preferences } = usePaceData();
+  const { importPaceData, resetPaceData, shifts, payRateHistory, payrollPeriods, nextPayday, pondoTransactions, savingsGoals, iphoneFinancingPlan, thirteenthMonthPriorPay, thirteenthMonthPriorPayYear, thirteenthMonthPriorPayByYear, preferences } = usePaceData();
   const fileInput = useRef(null);
+  const resetDialog = useRef(null);
+  const confirm = useConfirmDialog();
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(null);
+  const [resetPhrase, setResetPhrase] = useState("");
+  const [resetOpen, setResetOpen] = useState(false);
+
+  useEffect(() => {
+    if (resetOpen && resetDialog.current && !resetDialog.current.open) resetDialog.current.showModal();
+  }, [resetOpen]);
   const storageDescription = storageStatus === "ready"
     ? "Saved locally in this browser."
     : storageStatus === "missing"
@@ -44,16 +58,21 @@ export default function DataSettings() {
     const normalized = current.status === "missing" ? DEFAULT_PACE_DATA : {
       version: PACE_STORAGE_VERSION,
       shifts,
+      payRateHistory,
       payrollPeriods,
       nextPayday,
       pondoTransactions,
       savingsGoals,
+      iphoneFinancingPlan,
       thirteenthMonthPriorPay,
       thirteenthMonthPriorPayYear,
       thirteenthMonthPriorPayByYear,
       preferences,
     };
-    downloadText("pace-backup-" + getDeviceDateKey() + ".json", JSON.stringify(normalized, null, 2));
+    if (!downloadText("pace-backup-" + getDeviceDateKey() + ".json", JSON.stringify(normalized, null, 2))) {
+      setMessage("Backup export failed. No data was changed.");
+      return;
+    }
     setMessage("Full Pace backup downloaded.");
   }
 
@@ -82,8 +101,17 @@ export default function DataSettings() {
       setMessage("Backup not imported: browser storage is unavailable, so Pace cannot confirm or replace the current data safely.");
       return;
     }
-    if (raw.status === "ready") downloadText("pace-raw-safety-" + getDeviceDateKey() + ".json", raw.raw);
-    const confirmed = window.confirm("This will REPLACE all current Pace data, including shifts, payday, Pondo, savings goals, and preferences. A raw safety copy has been downloaded when current data was available. Continue?");
+    if (raw.status === "ready" && !downloadText("pace-raw-safety-" + getDeviceDateKey() + ".json", raw.raw)) {
+      setMessage("Safety backup download failed. Current data was not replaced.");
+      return;
+    }
+    const confirmed = await confirm({
+      title: "Replace Pace data?",
+      message: raw.status === "ready"
+        ? "This replaces all current Pace records, settings, and rate history. A raw safety backup has been downloaded."
+        : "This replaces all current Pace records, settings, and rate history. There was no existing stored data to back up.",
+      confirmLabel: "Replace data",
+    });
     if (!confirmed) return;
     if (!await importPaceData(pending)) {
       setMessage("Backup not imported: Pace could not write the validated data. Existing data was left unchanged.");
@@ -93,6 +121,41 @@ export default function DataSettings() {
     setMessage("Backup imported successfully. Current data was replaced.");
   }
 
+  async function beginReset() {
+    const raw = readRawPaceData();
+    if (raw.status === "unavailable") {
+      setMessage("Reset is unavailable because browser storage cannot be read safely.");
+      return;
+    }
+    const backup = raw.status === "ready"
+      ? raw.raw
+      : JSON.stringify(DEFAULT_PACE_DATA, null, 2);
+    if (!downloadText("pace-backup-before-reset-" + getDeviceDateKey() + ".json", backup)) {
+      setMessage("Backup download failed. Pace data was not reset.");
+      return;
+    }
+    setResetPhrase("");
+    setResetOpen(true);
+    setMessage("Backup downloaded. Type RESET in the confirmation dialog to clear Pace data.");
+  }
+
+  async function submitReset(event) {
+    event.preventDefault();
+    if (resetPhrase !== "RESET") {
+      setMessage("Type RESET exactly to confirm. Pace data is unchanged.");
+      return;
+    }
+    if (!await resetPaceData()) {
+      setMessage("Reset failed. Stored Pace data was left unchanged.");
+      return;
+    }
+    resetDialog.current?.close();
+    setResetOpen(false);
+    setResetPhrase("");
+    setPending(null);
+    setMessage("Pace data was reset. Only Pace's local data was cleared.");
+  }
+
   return <Card className="relative isolate max-w-2xl overflow-hidden p-5 sm:p-7">
     <div className="flex min-w-0 items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-tint text-purple"><Database aria-hidden="true" size={18} /></span><div className="min-w-0"><h2 className="font-display text-2xl font-medium">Data</h2><p className="mt-1 text-sm leading-6 text-muted">Storage status: {storageDescription}</p></div></div>
     <div className="mt-5 flex flex-wrap gap-2">
@@ -100,9 +163,23 @@ export default function DataSettings() {
       <button type="button" onClick={() => fileInput.current?.click()} disabled={storageStatus === "loading" || storageStatus === "unavailable"} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-bold text-purple-deep transition-colors hover:bg-tint disabled:cursor-not-allowed disabled:opacity-50"><FileUp aria-hidden="true" size={16} />Import backup</button>
       <input ref={fileInput} type="file" accept="application/json,.json" tabIndex={-1} onChange={selectBackup} className="sr-only" aria-label="Choose Pace backup JSON file" />
     </div>
-    {pending && <div className="mt-4 rounded-control border border-line bg-paper p-4"><h3 className="text-sm font-bold">Backup summary</h3><ul className="mt-2 grid gap-1 text-sm text-muted sm:grid-cols-2 sm:grid-cols-4"><li>{pending.shifts.length} shifts</li><li>{pending.payrollPeriods.length} payroll periods</li><li>{pending.pondoTransactions.length} Pondo entries</li><li>{pending.savingsGoals.length} savings goals</li></ul><p className="mt-3 text-sm leading-5 text-muted">Import will replace the current Pace data. A raw safety copy will download before replacement.</p><button type="button" onClick={replaceBackup} className="mt-3 min-h-11 rounded-full border border-red-300 bg-red-50 px-4 text-sm font-bold text-red-800 hover:bg-red-100">Replace current data…</button></div>}
+    {pending && <div className="mt-4 rounded-control border border-line bg-paper p-4"><h3 className="text-sm font-bold">Backup summary</h3><ul className="mt-2 grid gap-1 text-sm text-muted sm:grid-cols-2 sm:grid-cols-4"><li>{pending.shifts.length} shifts</li><li>{pending.payrollPeriods.length} payroll periods</li><li>{pending.pondoTransactions.length} Pondo entries</li><li>{pending.savingsGoals.length} savings goals</li><li>{pending.iphoneFinancingPlan?.payments.length ?? 0} iPhone payments</li><li>{pending.payRateHistory.length} rate history entries</li></ul><p className="mt-3 text-sm leading-5 text-muted">Import will replace the current Pace data. A raw safety copy will download before replacement.</p><button type="button" onClick={replaceBackup} className="mt-3 min-h-11 rounded-full border border-red-300 bg-red-50 px-4 text-sm font-bold text-red-800 hover:bg-red-100">Replace current data…</button></div>}
     <button type="button" onClick={() => { const raw = readRawPaceData(); if (raw.status !== "ready") setMessage(raw.status === "missing" ? "There is no stored Pace data to download yet." : "Browser storage is unavailable or blocked."); else { downloadText("pace-local-data-v1.json", raw.raw); setMessage("Raw stored data downloaded."); } }} disabled={storageStatus === "loading" || storageStatus === "missing" || storageStatus === "unavailable"} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-bold text-purple-deep transition-colors hover:bg-tint disabled:cursor-not-allowed disabled:opacity-50"><Download aria-hidden="true" size={16} />Download raw stored data</button>
     {message && <p role="status" aria-live="polite" className="mt-3 text-sm leading-6 text-muted">{message}</p>}
-    <p className="mt-4 border-t border-line pt-4 text-xs leading-5 text-muted">Raw data downloads the stored string as-is. Pace does not reset or delete stored data from this section.</p>
+    <button type="button" onClick={beginReset} disabled={storageStatus === "loading" || storageStatus === "unavailable"} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border border-red-300 bg-surface px-4 text-sm font-bold text-red-700 hover:bg-red-50 disabled:opacity-50"><RotateCcw aria-hidden="true" size={16} />Reset Pace data…</button>
+    <p className="mt-3 border-t border-line pt-4 text-xs leading-5 text-muted">Reset downloads a backup first, then clears only Pace&apos;s local data after you type RESET.</p>
+    <dialog ref={resetDialog} data-pace-dialog="" aria-labelledby="pace-reset-title" onClose={() => setResetOpen(false)} className="fixed inset-0 m-auto max-h-[min(90dvh,28rem)] w-[calc(100%-2rem)] max-w-md rounded-panel border border-line bg-surface p-0 text-ink shadow-panel backdrop:bg-ink/50">
+      <form onSubmit={submitReset} className="p-5 sm:p-6">
+        <h2 id="pace-reset-title" className="font-display text-2xl font-medium">Reset Pace data?</h2>
+        <p className="mt-3 text-sm leading-6 text-muted">A backup was downloaded before this dialog opened. This removes only the Pace storage key from this browser. Type RESET to continue.</p>
+        <label htmlFor="pace-reset-confirmation" className="mt-4 grid gap-1.5 text-sm font-bold">Type RESET
+          <input id="pace-reset-confirmation" autoComplete="off" value={resetPhrase} onChange={(event) => setResetPhrase(event.target.value)} className="min-h-11 rounded-control border border-line bg-surface px-3 font-normal" />
+        </label>
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" onClick={() => resetDialog.current?.close()} className="min-h-11 rounded-full border border-line px-5 text-sm font-bold hover:bg-tint">Cancel</button>
+          <button type="submit" className="min-h-11 rounded-full bg-red-700 px-5 text-sm font-bold text-white hover:bg-red-800">Reset data</button>
+        </div>
+      </form>
+    </dialog>
   </Card>;
 }
