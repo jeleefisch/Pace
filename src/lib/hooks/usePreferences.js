@@ -13,5 +13,9 @@ export function usePreferences() {
     saveNextPayday: pace.saveNextPayday,
     storageStatus: pace.storageStatus,
     storageReason: pace.storageReason,
+    shifts: pace.shifts,
+    payrollPeriods: pace.payrollPeriods,
+    recalculateShifts: pace.recalculateShifts,
+    undoShiftRecalculation: pace.undoShiftRecalculation,
   };
 }

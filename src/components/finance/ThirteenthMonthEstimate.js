@@ -105,7 +105,7 @@ export default function ThirteenthMonthEstimate() {
           </section>
           <p className="mt-4 text-sm font-semibold">Calculation: (saved basic pay per shift + pre-Pace basic pay for {year}) ÷ 12.</p>
           <PriorPayField key={`${year}-${priorPayForYear}`} value={priorPayForYear} year={year} onSave={(amount) => saveThirteenthMonthPriorPay(amount, year)} />
-          <p className="mt-4 flex items-start gap-2 border-t border-line pt-4 text-sm leading-6 text-muted"><Info aria-hidden="true" size={17} className="mt-0.5 shrink-0 text-purple" />This is an estimate and may differ from company policy. Basic pay is PHP {PAY_RATES.thirteenthMonthBasicPerShift} per shift for both day and night. Night differential and overtime are excluded. This estimate is not added to Pondo.</p>
+          <p className="mt-4 flex items-start gap-2 border-t border-line pt-4 text-sm leading-6 text-muted"><Info aria-hidden="true" size={17} className="mt-0.5 shrink-0 text-purple" />This is an estimate and may differ from company policy. Basic pay is PHP {PAY_RATES.thirteenthMonthBasicBeforeEffectiveDate} per shift before Dec 1, 2026 and PHP {PAY_RATES.thirteenthMonthBasicPerShift} per shift from that date, for both day and night. Night differential and overtime are excluded. This estimate is not added to Pondo.</p>
         </div>
       </Card>
     </div>

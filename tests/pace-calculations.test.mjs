@@ -4,19 +4,20 @@ import { calculatePayoutEstimate, calculateSavingsTotals, calculateShiftPay, cal
 import { PAY_RATES } from "../src/config/pay-rates.js";
 
 const shifts = [
-  { date: "2026-12-21", shiftType: "day", amount: 600, paid: false },
-  { date: "2026-12-22", shiftType: "night", amount: 645, paid: true },
+  { date: "2026-12-21", shiftType: "day", amount: 645, paid: false },
+  { date: "2026-12-22", shiftType: "night", amount: 690, paid: true },
   { date: "2025-12-31", shiftType: "night", amount: 645, paid: false },
 ];
 
 test("shift pay uses configured base rates and only day OT", () => {
-  assert.equal(calculateShiftPay("day", 0, PAY_RATES), 600);
-  assert.equal(calculateShiftPay("night", 4, PAY_RATES), 645);
-  assert.equal(calculateShiftPay("day", 2, PAY_RATES), 787.5);
+  assert.equal(calculateShiftPay("day", 0, PAY_RATES), 645);
+  assert.equal(calculateShiftPay("night", 0, PAY_RATES), 690);
+  assert.equal(calculateShiftPay("night", 1, PAY_RATES), 783.75);
+  assert.equal(calculateShiftPay("day", 2, PAY_RATES), 832.5);
 });
 
 test("night shifts are represented once by their start-date record", () => {
-  assert.equal(calculateThirteenthMonth(shifts, 2026, 0), 100);
+  assert.equal(calculateThirteenthMonth(shifts, 2026, 0), 107.5);
 });
 
 test("payday repeats every 14 days from its anchor", () => {
@@ -24,11 +25,11 @@ test("payday repeats every 14 days from its anchor", () => {
 });
 
 test("payout estimate includes every unpaid shift only", () => {
-  assert.equal(calculatePayoutEstimate(shifts), 1245);
+  assert.equal(calculatePayoutEstimate(shifts), 1290);
 });
 
 test("13th month includes paid and unpaid current-year shifts, excludes old shifts, adds prior basic pay, then divides by 12", () => {
-  assert.equal(calculateThirteenthMonth(shifts, 2026, 1200), 200);
+  assert.equal(calculateThirteenthMonth(shifts, 2026, 1200), 207.5);
 });
 
 test("savings totals include each goal once, including iPhone, and round to centavos", () => {

@@ -6,22 +6,9 @@ import { usePaceData } from "@/components/data/PaceDataProvider";
 import { useConfirmDialog } from "@/components/ui/ConfirmDialogProvider";
 import { useStorageStatus } from "@/lib/hooks/useStorageStatus";
 import { getDeviceDateKey } from "@/lib/dashboard-data";
+import { downloadText } from "@/lib/download-text";
 import { DEFAULT_PACE_DATA, PACE_STORAGE_VERSION, parsePaceBackup, readPaceData, readRawPaceData } from "@/lib/pace-storage";
 import Card from "@/components/ui/Card";
-
-function downloadText(name, text) {
-  try {
-    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = name;
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export default function DataSettings() {
   const { storageStatus, storageReason } = useStorageStatus();

@@ -5,14 +5,20 @@
  * Financing withdrawals link atomically to the iPhone savings ledger. Loads
  * never write; invalid or newer stored data is preserved rather than overwritten.
  */
-import { INITIAL_PAY_RATE_HISTORY, PAY_RATES, SHIFT_HOURS } from "../config/pay-rates.js";
+import {
+  INITIAL_PAY_RATE_HISTORY,
+  LEGACY_PAY_RATE_HISTORY_START_DATE,
+  PAY_RATES,
+  PAY_RATE_HISTORY_START_DATE,
+  SHIFT_HOURS,
+} from "../config/pay-rates.js";
 import { validateIPhoneFinancingPlan } from "./iphone-financing.mjs";
 import { isValidPayRateHistory } from "./pay-rate-history.mjs";
 import { fromCentavos, toCentavos, validatePayrollPeriods } from "./payroll-periods.mjs";
 import { validatePondoTransactions, validateSavingsGoals } from "./savings-ledger.mjs";
 
 export const PACE_STORAGE_KEY = "pace-local-data-v1";
-export const CURRENT_VERSION = 6;
+export const CURRENT_VERSION = 7;
 export const PACE_STORAGE_VERSION = CURRENT_VERSION;
 
 export const DEFAULT_PACE_DATA = {
@@ -31,7 +37,7 @@ export const DEFAULT_PACE_DATA = {
 };
 
 const MIGRATIONS = Object.freeze({
-  // Example for a future schema: 5: (data) => ({ ...data, version: 6, newField: defaultValue }),
+  // Example for a future schema: 6: (data) => ({ ...data, version: 7, newField: defaultValue }),
   1: (data) => ({ ...data, version: 2, payrollPeriods: data.payrollPeriods ?? [] }),
   2: (data) => {
     const year = Number.isInteger(data.thirteenthMonthPriorPayYear)
@@ -122,13 +128,49 @@ const MIGRATIONS = Object.freeze({
         ? shift.shiftType === "night"
           ? shift.appliedRate - PAY_RATES.nightDifferential
           : shift.appliedRate
-        : PAY_RATES.thirteenthMonthBasicPerShift;
+        : shift.date >= PAY_RATE_HISTORY_START_DATE
+          ? PAY_RATES.thirteenthMonthBasicPerShift
+          : PAY_RATES.thirteenthMonthBasicBeforeEffectiveDate;
       return { ...shift, appliedBasicRate };
     }) : data.shifts,
     preferences: isPlainObject(data.preferences)
       ? { ...data.preferences, theme: data.preferences.theme ?? "light" }
       : data.preferences,
   }),
+  6: (data) => {
+    if (!Array.isArray(data.payRateHistory)) return { ...data, version: 7 };
+    const originalHistory = data.payRateHistory;
+    const hasLegacyDefault = originalHistory.some((entry) =>
+      entry?.effectiveDate === LEGACY_PAY_RATE_HISTORY_START_DATE &&
+      entry.day === 600 &&
+      entry.night === 645 &&
+      entry.dayOvertime === 93.75,
+    );
+    const payRateHistory = originalHistory
+      .filter((entry) => !(
+        hasLegacyDefault &&
+        entry?.effectiveDate === LEGACY_PAY_RATE_HISTORY_START_DATE &&
+        entry.day === 600 &&
+        entry.night === 645 &&
+        entry.dayOvertime === 93.75
+      ))
+      .map((entry) => !entry || typeof entry !== "object" || Array.isArray(entry)
+        ? entry
+        : ({
+          ...entry,
+          nightOvertime: Object.hasOwn(entry, "nightOvertime")
+            ? entry.nightOvertime
+            : entry.effectiveDate >= PAY_RATE_HISTORY_START_DATE
+              ? PAY_RATES.nightOvertime
+              : null,
+        }))
+      .filter((entry) => entry?.effectiveDate !== PAY_RATE_HISTORY_START_DATE)
+      .concat(INITIAL_PAY_RATE_HISTORY.map((entry) => ({ ...entry })))
+      .sort((left, right) =>
+        (left?.effectiveDate ?? "").localeCompare(right?.effectiveDate ?? ""),
+      );
+    return { ...data, version: 7, payRateHistory };
+  },
 });
 
 function isPlainObject(value) {
@@ -183,8 +225,9 @@ export function validatePaceData(data) {
       (shift.hours != null && shift.hours !== SHIFT_HOURS) ||
       (shift.appliedRate != null && (!Number.isFinite(shift.appliedRate) || shift.appliedRate <= 0)) ||
       (shift.appliedBasicRate != null && (!Number.isFinite(shift.appliedBasicRate) || shift.appliedBasicRate <= 0 || shift.appliedBasicRate > MAX_STORED_AMOUNT)) ||
-      (shift.overtimeHours != null && (!Number.isFinite(shift.overtimeHours) || shift.overtimeHours < 0 || shift.overtimeHours > 24 || (shift.shiftType === "night" && shift.overtimeHours !== 0))) ||
-      (shift.appliedOvertimeRate != null && (!Number.isFinite(shift.appliedOvertimeRate) || shift.appliedOvertimeRate < 0 || shift.shiftType === "night" && shift.appliedOvertimeRate !== 0)),
+      (shift.overtimeHours != null && (!Number.isFinite(shift.overtimeHours) || shift.overtimeHours < 0 || shift.overtimeHours > 24)) ||
+      (shift.appliedOvertimeRate != null && (!Number.isFinite(shift.appliedOvertimeRate) || shift.appliedOvertimeRate < 0)) ||
+      (shift.overtimeHours > 0 && (!Number.isFinite(shift.appliedOvertimeRate) || shift.appliedOvertimeRate <= 0)),
     ) ||
     !validatePayrollPeriods(data.payrollPeriods, data.shifts) ||
     !isValidPayRateHistory(data.payRateHistory) ||

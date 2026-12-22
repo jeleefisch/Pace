@@ -54,7 +54,7 @@ function makeCompleteBackup() {
     version: CURRENT_VERSION,
     payRateHistory: [
       ...DEFAULT_PACE_DATA.payRateHistory,
-      { effectiveDate: "2027-01-01", day: 610, night: 655, dayOvertime: 94 },
+      { effectiveDate: "2027-01-01", day: 710, night: 755, dayOvertime: 94, nightOvertime: 95 },
     ],
     shifts: [shift],
     payrollPeriods: [{
@@ -146,15 +146,16 @@ function makeCompleteBackup() {
 
 test("effective pay rates are selected by shift date and saved basic pay stays with the shift", () => {
   const history = DEFAULT_PACE_DATA.payRateHistory;
-  assert.equal(getPayRatesForDate(history, "2026-12-21"), null);
-  assert.equal(getPayRatesForDate(history, "2026-12-22").day, 600);
+  assert.equal(getPayRatesForDate(history, "2026-11-30"), null);
+  assert.equal(getPayRatesForDate(history, "2026-12-01").day, 645);
+  assert.equal(getPayRatesForDate(history, "2026-12-22").day, 645);
   const withNextRates = addPayRateHistoryEntry(history, {
     effectiveDate: "2027-01-01",
     day: 700,
     night: 745,
     dayOvertime: 100,
   });
-  assert.equal(getPayRatesForDate(withNextRates, "2026-12-31").day, 600);
+  assert.equal(getPayRatesForDate(withNextRates, "2026-12-31").day, 645);
   const nextRates = getPayRatesForDate(withNextRates, "2027-01-01");
   assert.deepEqual(getAppliedRates(nextRates, "day"), {
     appliedRate: 700,
@@ -164,22 +165,22 @@ test("effective pay rates are selected by shift date and saved basic pay stays w
   assert.deepEqual(getAppliedRates(nextRates, "night"), {
     appliedRate: 745,
     appliedBasicRate: 700,
-    appliedOvertimeRate: null,
+    appliedOvertimeRate: 93.75,
   });
 
   const shift = {
     shiftType: "night",
-    appliedRate: 645,
+    appliedRate: 690,
     appliedBasicRate: 600,
-    amount: 645,
+    amount: 690,
   };
   const changedHistoryState = paceReducer(
     { ...initialPaceState, shifts: [shift], payRateHistory: history },
-    { type: "pay-rates/save", entry: { effectiveDate: "2027-01-01", day: 700, night: 745, dayOvertime: 100 } },
+    { type: "pay-rates/save", entry: { effectiveDate: "2027-01-01", day: 700, night: 745, dayOvertime: 100, nightOvertime: 100 } },
   );
-  assert.equal(changedHistoryState.shifts[0].amount, 645);
+  assert.equal(changedHistoryState.shifts[0].amount, 690);
   assert.equal(calculateThirteenthMonthBasicPay([shift]), 600);
-  assert.equal(calculateShiftPay("night", 8, { ...PAY_RATES, night: 745 }), 745);
+  assert.equal(calculateShiftPay("night", 8, { ...PAY_RATES, night: 745 }), 1495);
 });
 
 test("v5 migration seeds rate history and theme without changing saved earnings", () => {
@@ -205,7 +206,7 @@ test("v5 migration seeds rate history and theme without changing saved earnings"
   assert.equal(migrated.shifts[0].amount, 645);
   assert.equal(migrated.shifts[0].appliedBasicRate, 600);
   assert.equal(migrated.preferences.theme, "light");
-  assert.equal(migrated.payRateHistory[0].day, 600);
+  assert.equal(migrated.payRateHistory[0].day, 645);
   assert.equal(storage.value, JSON.stringify(old));
 });
 

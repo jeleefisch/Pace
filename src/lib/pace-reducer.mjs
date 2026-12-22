@@ -22,6 +22,7 @@ import {
   validateIPhoneFinancingPayment,
   validateIPhoneFinancingPlan,
 } from "./iphone-financing.mjs";
+import { previewShiftRecalculation } from "./shift-recalculation.mjs";
 
 const MAX_STORED_AMOUNT = 100_000_000;
 
@@ -50,11 +51,17 @@ function isValidDateKey(value) {
 }
 
 function hasValidShiftTypeAndOvertime(shift) {
+  const overtimeHours = shift?.overtimeHours;
+  const appliedOvertimeRate = shift?.appliedOvertimeRate;
   return Boolean(
     shift &&
     ["day", "night"].includes(shift.shiftType) &&
-    !(shift.shiftType === "night" && shift.overtimeHours != null && shift.overtimeHours !== 0) &&
-    !(shift.shiftType === "night" && shift.appliedOvertimeRate != null && shift.appliedOvertimeRate !== 0)
+    (overtimeHours == null ||
+      Number.isFinite(overtimeHours) && overtimeHours >= 0 && overtimeHours <= 24) &&
+    (appliedOvertimeRate == null ||
+      Number.isFinite(appliedOvertimeRate) && appliedOvertimeRate >= 0) &&
+    !(overtimeHours > 0 &&
+      (!Number.isFinite(appliedOvertimeRate) || appliedOvertimeRate <= 0))
   );
 }
 
@@ -166,6 +173,47 @@ export function paceReducer(state, action) {
           : item)
         : state.payrollPeriods;
       return validatePayrollPeriods(payrollPeriods, shifts) ? { ...state, shifts, payrollPeriods } : state;
+    }
+    case "shifts/recalculate": {
+      const preview = previewShiftRecalculation(
+        state.shifts,
+        state.payrollPeriods,
+        state.payRateHistory,
+        action.effectiveDate,
+      );
+      if (!preview.changes.length) return state;
+      const updatedById = new Map(preview.changes.map(({ after }) => [after.id, after]));
+      return {
+        ...state,
+        shifts: state.shifts.map((shift) => updatedById.get(shift.id) ?? shift),
+      };
+    }
+    case "shifts/recalculate-undo": {
+      const changes = action.changes;
+      if (!Array.isArray(changes) || changes.length === 0) return state;
+      const ids = new Set();
+      for (const change of changes) {
+        const current = state.shifts.find((shift) => shift.id === change?.after?.id);
+        if (
+          !change?.before ||
+          !change?.after ||
+          change.before.id !== change.after.id ||
+          ids.has(change.after.id) ||
+          !current ||
+          current.paid ||
+          state.payrollPeriods.some((period) =>
+            period.shiftIds.includes(current.id) && hasPayrollPayments(period)
+          ) ||
+          JSON.stringify(current) !== JSON.stringify(change.after) ||
+          !hasValidShiftTypeAndOvertime(change.before)
+        ) return state;
+        ids.add(change.after.id);
+      }
+      const previousById = new Map(changes.map(({ before }) => [before.id, before]));
+      return {
+        ...state,
+        shifts: state.shifts.map((shift) => previousById.get(shift.id) ?? shift),
+      };
     }
     case "shifts/update": {
       const current = state.shifts.find((shift) => shift.id === action.shift?.id);

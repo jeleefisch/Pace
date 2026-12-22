@@ -236,7 +236,7 @@ test("v1 migration preserves existing records and older backups import with empt
   assert.equal(loaded.status, "ready");
   assert.equal(loaded.version, CURRENT_VERSION);
   assert.equal(loaded.shifts[0].amount, legacyData.shifts[0].amount);
-  assert.equal(loaded.shifts[0].appliedBasicRate, 600);
+  assert.equal(loaded.shifts[0].appliedBasicRate, 645);
   assert.deepEqual(loaded.payrollPeriods, []);
   assert.equal(storage.writes, 0);
 
@@ -245,7 +245,7 @@ test("v1 migration preserves existing records and older backups import with empt
   assert.equal(imported.data.version, CURRENT_VERSION);
   assert.deepEqual(imported.data.payrollPeriods, []);
   assert.equal(imported.data.shifts[0].amount, legacyData.shifts[0].amount);
-  assert.equal(imported.data.shifts[0].appliedBasicRate, 600);
+  assert.equal(imported.data.shifts[0].appliedBasicRate, 645);
 
   const legacyDestination = createStorage(null);
   assert.equal(replacePaceData(legacyData, { storage: legacyDestination }), true);

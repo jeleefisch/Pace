@@ -39,9 +39,9 @@ function createStorage() {
 
 function makeShift(overrides = {}) {
   const shiftType = overrides.shiftType ?? "day";
-  const appliedRate = overrides.appliedRate ?? PAY_RATES[shiftType];
+  const appliedRate = overrides.appliedRate ?? (shiftType === "day" ? 600 : 645);
   const overtimeHours = overrides.overtimeHours ?? 0;
-  const appliedOvertimeRate = overrides.appliedOvertimeRate ?? (shiftType === "day" ? PAY_RATES.dayOvertime : null);
+  const appliedOvertimeRate = overrides.appliedOvertimeRate ?? PAY_RATES[shiftType === "day" ? "dayOvertime" : "nightOvertime"];
   return {
     id: "shift-1",
     date: "2026-03-31",
@@ -54,46 +54,53 @@ function makeShift(overrides = {}) {
       ...PAY_RATES,
       day: appliedRate,
       night: appliedRate,
-      dayOvertime: appliedOvertimeRate ?? 0,
+      dayOvertime: shiftType === "day" ? appliedOvertimeRate ?? 0 : 0,
+      nightOvertime: shiftType === "night" ? appliedOvertimeRate ?? 0 : 0,
     }),
     paid: false,
     ...overrides,
   };
 }
 
-test("configured shift pay covers day, night, fractional overtime, and centavo rounding", () => {
-  assert.equal(calculateShiftPay("day", 0, PAY_RATES), 600);
-  assert.equal(calculateShiftPay("night", 0, PAY_RATES), 645);
-  assert.equal(calculateShiftPay("day", 0.25, PAY_RATES), 623.44);
-  assert.equal(calculateShiftPay("day", 0.1, PAY_RATES), 609.38);
-  assert.equal(roundMoney(600 + 93.75 * 0.1), 609.38);
+test("configured shift pay covers new rates, fractional overtime, and centavo rounding", () => {
+  assert.equal(calculateShiftPay("day", 0, PAY_RATES), 645);
+  assert.equal(calculateShiftPay("night", 0, PAY_RATES), 690);
+  assert.equal(calculateShiftPay("day", 0.25, PAY_RATES), 668.44);
+  assert.equal(calculateShiftPay("day", 0.1, PAY_RATES), 654.38);
+  assert.equal(roundMoney(645 + 93.75 * 0.1), 654.38);
 });
 
-test("salary breakdown separates night differential and prices day overtime only", () => {
+test("salary breakdown separates night differential and prices both confirmed overtime rates", () => {
   assert.deepEqual(calculateShiftPayBreakdown("day", 0.5, PAY_RATES), {
-    basePay: 600,
+    basePay: 645,
     nightDifferential: 0,
     overtimePay: 46.88,
-    total: 646.88,
+    total: 691.88,
   });
-  assert.deepEqual(calculateShiftPayBreakdown("night", 8, PAY_RATES), {
-    basePay: 600,
+  assert.deepEqual(calculateShiftPayBreakdown("night", 1, PAY_RATES), {
+    basePay: 645,
     nightDifferential: 45,
-    overtimePay: 0,
-    total: 645,
+    overtimePay: 93.75,
+    total: 783.75,
   });
 });
 
-test("night overtime is ignored by calculation and rejected by validation, import, and reducer", () => {
-  const nightShift = makeShift({ shiftType: "night" });
-  assert.equal(calculateShiftPay("night", 8, PAY_RATES), PAY_RATES.night);
-
-  const nightOvertime = { ...nightShift, overtimeHours: 2, appliedOvertimeRate: PAY_RATES.dayOvertime };
-  const invalidData = { ...DEFAULT_PACE_DATA, shifts: [nightOvertime] };
-  assert.equal(validatePaceData(invalidData), false);
-  assert.equal(parsePaceBackup(invalidData).ok, false);
-  assert.equal(paceReducer(initialPaceState, { type: "shifts/add", shift: nightOvertime }), initialPaceState);
-  assert.equal(paceReducer(initialPaceState, { type: "import/replace", data: invalidData }), initialPaceState);
+test("night overtime uses its saved confirmed rate in calculation, validation, import, and reducer", () => {
+  const nightOvertime = makeShift({
+    shiftType: "night",
+    date: "2026-12-01",
+    appliedRate: PAY_RATES.night,
+    appliedBasicRate: PAY_RATES.thirteenthMonthBasicPerShift,
+    overtimeHours: 1,
+    appliedOvertimeRate: PAY_RATES.nightOvertime,
+    amount: 783.75,
+  });
+  const data = { ...DEFAULT_PACE_DATA, shifts: [nightOvertime] };
+  assert.equal(calculateShiftPay("night", 1, PAY_RATES), 783.75);
+  assert.equal(validatePaceData(data), true);
+  assert.equal(parsePaceBackup(data).ok, true);
+  assert.equal(paceReducer(initialPaceState, { type: "shifts/add", shift: nightOvertime }).shifts.length, 1);
+  assert.equal(paceReducer(initialPaceState, { type: "import/replace", data }).shifts.length, 1);
 });
 
 test("saved applied rates preserve historical earnings when configured rates change", () => {
@@ -104,7 +111,7 @@ test("saved applied rates preserve historical earnings when configured rates cha
   assert.equal(writePaceData({ ...DEFAULT_PACE_DATA, shifts: [savedShift] }, { storage }), true);
   const persistedShift = readPaceData({ storage }).shifts[0];
 
-  assert.equal(persistedShift.appliedRate, PAY_RATES.day);
+  assert.equal(persistedShift.appliedRate, 600);
   assert.equal(persistedShift.appliedOvertimeRate, PAY_RATES.dayOvertime);
   assert.equal(persistedShift.overtimeHours, 0.5);
   assert.notEqual(calculateShiftPay("day", persistedShift.overtimeHours, laterRates), persistedShift.amount);
@@ -116,7 +123,7 @@ test("saved applied rates preserve historical earnings when configured rates cha
 });
 
 test("overnight shift is counted once from its start date in chart, payout, payday anchor, and 13th month", () => {
-  const nightShift = makeShift({ shiftType: "night", amount: PAY_RATES.night });
+  const nightShift = makeShift({ shiftType: "night", amount: 645 });
   const dashboard = deriveDashboardData([nightShift], new Date(2026, 2, 31, 12));
 
   assert.equal(dashboard.monthlyEarnings, 645);
@@ -213,8 +220,9 @@ test("13th-month breakdown assigns year-boundary shifts once and reconciles roun
   assert.equal(breakdown.monthlyContributions[0].shiftCount, 1);
   assert.equal(breakdown.monthlyContributions[0].contribution, 50);
   assert.equal(breakdown.monthlyContributions[11].shiftCount, 1);
+  assert.equal(breakdown.monthlyContributions[11].contribution, 53.75);
   assert.equal(breakdown.prePaceContribution, 100);
-  assert.equal(breakdown.estimate, 200);
+  assert.equal(breakdown.estimate, 203.75);
   assert.equal(breakdown.contributionTotal, breakdown.estimate);
   assert.deepEqual(getThirteenthMonthYears(shifts, { "2024": 20 }, 2026), [2027, 2026, 2025, 2024]);
 });

@@ -32,7 +32,13 @@ export function isValidPayRateHistory(history) {
       !Number.isFinite(entry.dayOvertime) ||
       !isCentavoAmount(entry.dayOvertime) ||
       entry.dayOvertime <= 0 ||
-      entry.dayOvertime > 100_000_000
+      entry.dayOvertime > 100_000_000 ||
+      !Object.hasOwn(entry, "nightOvertime") ||
+      (entry.nightOvertime !== null &&
+        (!Number.isFinite(entry.nightOvertime) ||
+          !isCentavoAmount(entry.nightOvertime) ||
+          entry.nightOvertime <= 0 ||
+          entry.nightOvertime > 100_000_000))
     ) return false;
     previousDate = entry.effectiveDate;
     return true;
@@ -57,7 +63,9 @@ export function getAppliedRates(historyEntry, shiftType) {
     appliedBasicRate: shiftType === "night"
       ? appliedRate - PAY_RATES.nightDifferential
       : appliedRate,
-    appliedOvertimeRate: shiftType === "day" ? historyEntry.dayOvertime : null,
+    appliedOvertimeRate: shiftType === "day"
+      ? historyEntry.dayOvertime
+      : historyEntry.nightOvertime,
   };
 }
 
@@ -68,14 +76,21 @@ export function addPayRateHistoryEntry(history, entry) {
     !isDateKey(entry.effectiveDate) ||
     !Number.isFinite(entry.day) ||
     !Number.isFinite(entry.night) ||
-    !Number.isFinite(entry.dayOvertime)
+    !Number.isFinite(entry.dayOvertime) ||
+    (Object.hasOwn(entry, "nightOvertime") &&
+      entry.nightOvertime !== null &&
+      !Number.isFinite(entry.nightOvertime))
   ) return null;
+  const previousRates = getPayRatesForDate(history, entry.effectiveDate);
   const next = history.filter((item) => item.effectiveDate !== entry.effectiveDate)
     .concat({
       effectiveDate: entry.effectiveDate,
       day: entry.day,
       night: entry.night,
       dayOvertime: entry.dayOvertime,
+      nightOvertime: Object.hasOwn(entry, "nightOvertime")
+        ? entry.nightOvertime
+        : previousRates?.nightOvertime ?? null,
     })
     .sort((left, right) => left.effectiveDate.localeCompare(right.effectiveDate));
   return isValidPayRateHistory(next) ? next : null;

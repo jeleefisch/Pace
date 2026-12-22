@@ -13,14 +13,17 @@ export function calculateShiftPay(shiftType, overtimeHours, rates) {
 }
 
 export function calculateShiftPayBreakdown(shiftType, overtimeHours, rates) {
-  // Pay rules: day base + day OT; night base only until a night OT rate is confirmed.
-  // Night overtime is ignored because no rate is confirmed; it must never be priced.
   if (shiftType !== "day" && shiftType !== "night") throw new RangeError("Shift type must be day or night.");
   const nightDifferential = shiftType === "night" ? rates.nightDifferential : 0;
   const basePay = shiftType === "night" ? rates.night - nightDifferential : rates.day;
-  const overtimePay = shiftType === "day" && Number.isFinite(overtimeHours) && overtimeHours > 0
-    ? overtimeHours * rates.dayOvertime
-    : 0;
+  const overtimeRate = shiftType === "night" ? rates.nightOvertime : rates.dayOvertime;
+  if (!Number.isFinite(overtimeHours) || overtimeHours < 0 || overtimeHours > 24) {
+    throw new RangeError("Overtime hours must be between 0 and 24.");
+  }
+  if (overtimeHours > 0 && (!Number.isFinite(overtimeRate) || overtimeRate <= 0)) {
+    throw new RangeError(`A confirmed ${shiftType} overtime rate is required.`);
+  }
+  const overtimePay = overtimeHours > 0 ? overtimeHours * overtimeRate : 0;
   return {
     basePay: roundMoney(basePay),
     nightDifferential: roundMoney(nightDifferential),
@@ -72,9 +75,19 @@ export function calculateDailyShiftEarnings(shifts, daysInMonth) {
 // The 13th-month basic-pay component always uses the configured basic rate per shift.
 export function calculateThirteenthMonthBasicPay(shifts) {
   return roundMoney(shifts.reduce((total, shift) =>
-    total + (Number.isFinite(shift.appliedBasicRate)
-      ? shift.appliedBasicRate
-      : PAY_RATES.thirteenthMonthBasicPerShift), 0));
+    total + getThirteenthMonthBasicRate(shift), 0));
+}
+
+export function getThirteenthMonthBasicRate(shift) {
+  if (typeof shift?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(shift.date)) {
+    // The confirmed basic-pay rule is PHP 600 before Dec 1, 2026 and PHP 645 from that date.
+    return shift.date >= "2026-12-01"
+      ? PAY_RATES.thirteenthMonthBasicPerShift
+      : PAY_RATES.thirteenthMonthBasicBeforeEffectiveDate;
+  }
+  return Number.isFinite(shift?.appliedBasicRate)
+    ? shift.appliedBasicRate
+    : PAY_RATES.thirteenthMonthBasicBeforeEffectiveDate;
 }
 
 export function getShiftsForYear(shifts, year) {
@@ -103,9 +116,7 @@ export function calculateThirteenthMonthBreakdown(shifts, year, priorBasicPay) {
     const month = Number(shift.date.slice(5, 7));
     if (Number.isInteger(month) && month >= 1 && month <= 12) {
       monthlyCounts[month - 1] += 1;
-      monthlyBasicPay[month - 1] += Number.isFinite(shift.appliedBasicRate)
-        ? shift.appliedBasicRate
-        : PAY_RATES.thirteenthMonthBasicPerShift;
+      monthlyBasicPay[month - 1] += getThirteenthMonthBasicRate(shift);
     }
   }
   const monthlyContributions = monthlyCounts.map((shiftCount, index) => ({

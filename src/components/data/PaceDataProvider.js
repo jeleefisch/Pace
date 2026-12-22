@@ -8,6 +8,8 @@ import { fromCentavos } from "@/lib/payroll-periods.mjs";
 import { getPondoBalanceCentavos } from "@/lib/savings-ledger.mjs";
 import { formatDateKey, parseLocalDate } from "@/lib/dashboard-data";
 import { parsePaceBackup } from "@/lib/pace-storage";
+import { PAY_RATE_HISTORY_START_DATE } from "@/config/pay-rates";
+import { previewShiftRecalculation } from "@/lib/shift-recalculation.mjs";
 
 const PaceDataContext = createContext(null);
 const unavailableStatuses = ["corrupt", "unavailable", "loading"];
@@ -121,6 +123,22 @@ export function PaceDataProvider({ children }) {
       },
       async deleteShift(id) {
         return persist({ type: "shifts/delete", id });
+      },
+      async recalculateShifts() {
+        const preview = previewShiftRecalculation(
+          state.shifts,
+          state.payrollPeriods,
+          state.payRateHistory,
+        );
+        if (!preview.changes.length) return { ok: false, reason: "no-eligible-shifts" };
+        if (!await persist({
+          type: "shifts/recalculate",
+          effectiveDate: PAY_RATE_HISTORY_START_DATE,
+        })) return { ok: false, reason: "write-blocked" };
+        return { ok: true, changes: preview.changes };
+      },
+      async undoShiftRecalculation(changes) {
+        return persist({ type: "shifts/recalculate-undo", changes });
       },
       async createPayrollPeriod(period) {
         return persist({ type: "payroll-periods/create", period });
