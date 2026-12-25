@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, Pencil, Plus, Trash2, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Download, Pencil, Plus, Trash2, Wallet } from "lucide-react";
 import { usePondo } from "@/lib/hooks/usePondo";
 import { formatMoney, formatShiftDate } from "@/lib/dashboard-data";
 import { calculatePondoTotals, getPondoHistory } from "@/lib/savings-ledger.mjs";
@@ -9,6 +9,8 @@ import Card from "@/components/ui/Card";
 import MoneyTransactionDialog from "@/components/finance/MoneyTransactionDialog";
 import OrbitArt from "@/components/ui/OrbitArt";
 import { useConfirmDialog } from "@/components/ui/ConfirmDialogProvider";
+import { createPondoCsv, getCsvFilename } from "@/lib/csv-export.mjs";
+import { downloadText } from "@/lib/download-text.js";
 
 const entryLabels = [{ value: "in", label: "Money in" }, { value: "out", label: "Money out" }];
 
@@ -18,9 +20,24 @@ export default function PondoLedger() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [message, setMessage] = useState("");
+  const [exportMessage, setExportMessage] = useState("");
+  const [exportBusy, setExportBusy] = useState(false);
 
   const totals = useMemo(() => calculatePondoTotals(pondoTransactions), [pondoTransactions]);
   const history = useMemo(() => getPondoHistory(pondoTransactions), [pondoTransactions]);
+
+  async function exportCsv() {
+    setExportBusy(true);
+    const filename = getCsvFilename("pondo", { records: pondoTransactions });
+    const saved = await downloadText(filename, createPondoCsv(pondoTransactions), {
+      mimeType: "text/csv;charset=utf-8",
+      shareTitle: "Pace Pondo CSV",
+      shareText: filename,
+      shareDialogTitle: "Save or share Pondo CSV",
+    });
+    setExportBusy(false);
+    setExportMessage(saved ? `${filename} is ready to save or share.` : "CSV export failed. Your Pondo records were not changed.");
+  }
 
   async function saveEntry(entry) {
     const accepted = await upsertPondoTransaction(entry);
@@ -55,8 +72,10 @@ export default function PondoLedger() {
         </Card>
         <Card className="flex min-w-0 items-center gap-3 p-5"><span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-2xl bg-blue-tint text-blue-ink"><ArrowDownLeft size={19} /></span><div className="min-w-0"><p className="text-sm font-bold text-muted">Total money in</p><p className="mt-1 break-words font-display text-2xl font-medium tabular-nums text-blue-ink">{formatMoney(totals.moneyIn)}</p></div></Card>
         <Card className="flex min-w-0 items-center gap-3 p-5"><span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-2xl bg-tint text-purple"><ArrowUpRight size={19} /></span><div className="min-w-0"><p className="text-sm font-bold text-muted">Total money out</p><p className="mt-1 break-words font-display text-2xl font-medium tabular-nums text-purple-deep">{formatMoney(totals.moneyOut)}</p></div></Card>
-        <Card className="flex min-w-0 flex-wrap items-center justify-between gap-3 p-5"><div className="min-w-0"><p className="text-sm font-bold text-muted">Pondo history</p><p className="mt-1 break-words font-display text-2xl font-medium tabular-nums">{pondoTransactions.length} entries</p></div><button type="button" disabled={storageStatus === "loading"} onClick={() => { setEditing(null); setDialogOpen(true); }} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-accent bg-(image:--pace-action) px-4 text-sm font-bold text-white shadow-sm transition-[translate,box-shadow,filter] duration-200 ease-pace hover:-translate-y-0.5 hover:shadow-lift hover:brightness-110 active:translate-y-0 active:scale-[.98] disabled:cursor-wait disabled:opacity-60"><Plus aria-hidden="true" size={16} />Add entry</button></Card>
+        <Card className="flex min-w-0 flex-wrap items-center justify-between gap-3 p-5"><div className="min-w-0"><p className="text-sm font-bold text-muted">Pondo history</p><p className="mt-1 break-words font-display text-2xl font-medium tabular-nums">{pondoTransactions.length} entries</p></div><div className="flex flex-wrap gap-2"><button type="button" disabled={exportBusy || storageStatus === "loading" || storageStatus === "corrupt" || storageStatus === "unavailable"} onClick={exportCsv} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-bold text-purple-deep hover:bg-tint disabled:cursor-wait disabled:opacity-60"><Download aria-hidden="true" size={16} />{exportBusy ? "Exporting…" : "Export CSV"}</button><button type="button" disabled={storageStatus === "loading"} onClick={() => { setEditing(null); setDialogOpen(true); }} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-accent bg-(image:--pace-action) px-4 text-sm font-bold text-white shadow-sm transition-[translate,box-shadow,filter] duration-200 ease-pace hover:-translate-y-0.5 hover:shadow-lift hover:brightness-110 active:translate-y-0 active:scale-[.98] disabled:cursor-wait disabled:opacity-60"><Plus aria-hidden="true" size={16} />Add entry</button></div></Card>
       </section>
+      <p role="note" className="text-xs leading-5 text-muted">Pondo descriptions use saved notes. Categories are not currently stored in Pace and are not included.</p>
+      {exportMessage && <p role="status" aria-live="polite" className="rounded-control border border-line bg-tint/55 px-4 py-3 text-sm text-purple-deep">{exportMessage}</p>}
 
       <section aria-labelledby="pondo-history-heading" className="overflow-hidden rounded-panel border border-line bg-surface shadow-panel">
         <div className="border-b border-line px-5 py-5 sm:px-6"><h2 id="pondo-history-heading" className="font-display text-2xl font-medium tracking-tight">Transaction history</h2><p className="mt-1 text-sm leading-6 text-muted">Each entry shows the running fund balance after it was recorded.</p></div>

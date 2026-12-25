@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, Check, Pencil, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, Check, Download, Pencil, Plus, Trash2 } from "lucide-react";
 import { useShifts } from "@/lib/hooks/useShifts";
 import { SHIFT_HOURS } from "@/config/pay-rates";
 import { formatMoney, formatShiftDate, formatShiftWeekday } from "@/lib/dashboard-data";
@@ -14,6 +14,8 @@ import ShiftDialog from "@/components/work-log/ShiftDialog";
 import EmptyStatePanel from "@/components/ui/EmptyStatePanel";
 import PaceSelect from "@/components/ui/PaceSelect";
 import { useConfirmDialog } from "@/components/ui/ConfirmDialogProvider";
+import { createWorkLogCsv, getCsvFilename } from "@/lib/csv-export.mjs";
+import { downloadText } from "@/lib/download-text.js";
 
 export default function WorkLog() {
   const confirm = useConfirmDialog();
@@ -25,6 +27,8 @@ export default function WorkLog() {
   const [paymentFilter, setPaymentFilter] = useState("all");
   const [deletedShifts, setDeletedShifts] = useState([]);
   const [saveError, setSaveError] = useState("");
+  const [exportMessage, setExportMessage] = useState("");
+  const [exportBusy, setExportBusy] = useState(false);
   const [openSwipeId, setOpenSwipeId] = useState(null);
   const swipeStart = useRef(null);
   const deleteToken = useRef(0);
@@ -86,6 +90,19 @@ export default function WorkLog() {
       playSound("paid");
       celebrate("paid");
     }
+  }
+
+  async function exportCsv() {
+    setExportBusy(true);
+    const filename = getCsvFilename("work-log", { records: orderedShifts, month: selectedMonth === "all" ? "" : selectedMonth });
+    const saved = await downloadText(filename, createWorkLogCsv(orderedShifts, payrollPeriods), {
+      mimeType: "text/csv;charset=utf-8",
+      shareTitle: "Pace Work Log CSV",
+      shareText: filename,
+      shareDialogTitle: "Save or share Work Log CSV",
+    });
+    setExportBusy(false);
+    setExportMessage(saved ? `${filename} is ready to save or share.` : "CSV export failed. Your Work Log was not changed.");
   }
 
   async function confirmDelete(shift) {
@@ -157,8 +174,9 @@ export default function WorkLog() {
       <Card className="overflow-hidden bg-paper">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-5 sm:px-6">
           <div><h2 className="font-display text-2xl font-medium tracking-tight">Work Shifts</h2><p className="mt-1 text-sm text-muted">Add and manage your 8-hour shifts.</p></div>
-          <button type="button" disabled={storageStatus === "loading"} onClick={openAdd} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 text-sm font-bold text-white shadow-sm transition-[translate,box-shadow,filter] duration-200 ease-pace hover:-translate-y-0.5 hover:shadow-lift hover:brightness-110 active:translate-y-0 active:scale-[.98] disabled:cursor-wait disabled:opacity-60"><Plus aria-hidden="true" size={17} />Add Shift</button>
+          <div className="flex flex-wrap gap-2"><button type="button" disabled={exportBusy || storageStatus === "loading" || storageStatus === "corrupt" || storageStatus === "unavailable"} onClick={exportCsv} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-bold text-purple-deep hover:bg-tint disabled:cursor-wait disabled:opacity-60"><Download aria-hidden="true" size={16} />{exportBusy ? "Exporting…" : "Export filtered CSV"}</button><button type="button" disabled={storageStatus === "loading"} onClick={openAdd} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 text-sm font-bold text-white shadow-sm transition-[translate,box-shadow,filter] duration-200 ease-pace hover:-translate-y-0.5 hover:shadow-lift hover:brightness-110 active:translate-y-0 active:scale-[.98] disabled:cursor-wait disabled:opacity-60"><Plus aria-hidden="true" size={17} />Add Shift</button></div>
         </div>
+        {exportMessage && <p role="status" aria-live="polite" className="border-t border-line bg-tint/55 px-5 py-2.5 text-sm text-purple-deep sm:px-6">{exportMessage}</p>}
         <div className="grid gap-3 border-y border-line bg-(image:--pace-pearl) px-5 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:px-6">
           <PaceSelect id="work-log-month-filter" label="Month" value={selectedMonth} onChange={setMonthFilter} options={[
             { value: "all", label: "All" },
