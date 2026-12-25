@@ -29,6 +29,11 @@ export const metadata = {
   title: "Pace | Personal Finance",
   description: "Pace brings your work, pay, and savings into one personal workspace.",
   manifest: "/pace.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Pace",
+  },
   icons: {
     icon: "/pace-favicon.png",
     apple: "/pace-icon-180.png",
@@ -37,6 +42,7 @@ export const metadata = {
 
 export const viewport = {
   viewportFit: "cover",
+  themeColor: "#382b50",
 };
 
 export default function RootLayout({ children }) {

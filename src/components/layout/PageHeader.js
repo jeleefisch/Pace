@@ -8,6 +8,7 @@ import { useShifts } from "@/lib/hooks/useShifts";
 import { useSavingsGoals } from "@/lib/hooks/useSavingsGoals";
 import { usePreferences } from "@/lib/hooks/usePreferences";
 import { getNextPayday } from "@/lib/dashboard-data";
+import PwaControls from "@/components/pwa/PwaControls";
 
 const IconButton = forwardRef(function IconButton({ label, children, onClick, ...props }, ref) {
   return <button ref={ref} aria-label={label} className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-muted transition-[background-color,border-color,color,scale] duration-200 ease-pace hover:border-purple/35 hover:bg-tint hover:text-purple active:scale-[.97]" onClick={onClick} type="button" {...props}>{children}</button>;
@@ -75,5 +76,6 @@ export default function PageHeader({ title, description, onOpenNavigation, navig
         <div className="hidden shrink-0 items-center gap-2.5 self-start lg:flex">{today && <time dateTime={`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface/80 px-4 text-sm font-bold text-muted"><CalendarDays aria-hidden="true" size={16} className="text-purple" />{monthLabel}</time>}<NotificationButton /></div>
       </div>
     </div>
+    <div className="mx-auto flex max-w-[1410px] justify-end px-5 sm:px-8 xl:px-10"><PwaControls /></div>
   </header>;
 }
