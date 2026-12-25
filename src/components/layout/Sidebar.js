@@ -26,15 +26,14 @@ export default function Sidebar({ mobile = false, onNavigate }) {
           </span>
         </Link>
         {mobile && (
-          <form method="dialog">
-            <button
-              aria-label="Close navigation"
-              className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-muted transition-colors hover:border-purple/35 hover:bg-tint hover:text-purple"
-              type="submit"
-            >
-              <X aria-hidden="true" size={18} />
-            </button>
-          </form>
+          <button
+            aria-label="Close navigation"
+            className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-muted transition-colors hover:border-purple/35 hover:bg-tint hover:text-purple"
+            type="button"
+            onClick={onNavigate}
+          >
+            <X aria-hidden="true" size={18} />
+          </button>
         )}
       </div>
 

@@ -7,7 +7,8 @@ import { playPaceSound } from "@/lib/pace-effects";
 import { fromCentavos } from "@/lib/payroll-periods.mjs";
 import { getPondoBalanceCentavos } from "@/lib/savings-ledger.mjs";
 import { formatDateKey, parseLocalDate } from "@/lib/dashboard-data";
-import { parsePaceBackup } from "@/lib/pace-storage";
+import { createSafetySnapshot, parsePaceBackup, readLastSuccessfulBackup, recordSuccessfulBackup } from "@/lib/pace-storage";
+import { downloadText } from "@/lib/download-text";
 import { PAY_RATE_HISTORY_START_DATE } from "@/config/pay-rates";
 import { previewShiftRecalculation } from "@/lib/shift-recalculation.mjs";
 
@@ -97,6 +98,7 @@ export function PaceDataProvider({ children }) {
         return persist({ type: "pay-rates/save", entry });
       },
       async resetPaceData() {
+        if (!createSafetySnapshot()) return false;
         const result = await paceRepository.clear();
         if (!result.ok) return false;
         dispatch({ type: "data/reset" });
@@ -107,6 +109,7 @@ export function PaceDataProvider({ children }) {
         if (!parsed.ok) return false;
         const action = { type: "import/replace", data: parsed.data };
         if (paceReducer(state, action) === state) return false;
+        if (!createSafetySnapshot()) return false;
         const result = await paceRepository.importBackup(parsed.data);
         if (!result.ok) return false;
         dispatch(action);
@@ -131,11 +134,21 @@ export function PaceDataProvider({ children }) {
           state.payRateHistory,
         );
         if (!preview.changes.length) return { ok: false, reason: "no-eligible-shifts" };
+        if (!createSafetySnapshot()) return { ok: false, reason: "snapshot-failed" };
         if (!await persist({
           type: "shifts/recalculate",
           effectiveDate: PAY_RATE_HISTORY_START_DATE,
         })) return { ok: false, reason: "write-blocked" };
         return { ok: true, changes: preview.changes };
+      },
+      lastSuccessfulBackup: readLastSuccessfulBackup(),
+      async createUserBackup() {
+        if (unavailableStatuses.includes(state.storageStatus)) return false;
+        const data = { version: 7, ...getPersistentData(state) };
+        const date = new Date();
+        const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+        if (!await downloadText(`pace-backup-${dateKey}.json`, JSON.stringify(data, null, 2))) return false;
+        return recordSuccessfulBackup(Date.now());
       },
       async undoShiftRecalculation(changes) {
         return persist({ type: "shifts/recalculate-undo", changes });

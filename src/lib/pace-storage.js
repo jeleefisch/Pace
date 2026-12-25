@@ -18,6 +18,8 @@ import { fromCentavos, toCentavos, validatePayrollPeriods } from "./payroll-peri
 import { validatePondoTransactions, validateSavingsGoals } from "./savings-ledger.mjs";
 
 export const PACE_STORAGE_KEY = "pace-local-data-v1";
+export const PACE_SAFETY_BACKUP_KEY = "pace-safety-backup-v1";
+export const PACE_LAST_BACKUP_KEY = "pace-last-backup-v1";
 export const CURRENT_VERSION = 7;
 export const PACE_STORAGE_VERSION = CURRENT_VERSION;
 
@@ -367,4 +369,47 @@ export function clearPaceData({ storage } = {}) {
   } catch {
     return false;
   }
+}
+
+export function createSafetySnapshot({ storage } = {}) {
+  try {
+    const targetStorage = getStorage(storage);
+    if (!targetStorage) return false;
+    const current = readPaceData({ storage: targetStorage });
+    if (current.status !== "ready" && current.status !== "missing") return false;
+    const data = current.status === "missing" ? DEFAULT_PACE_DATA : withoutReadMetadata(current);
+    if (!validatePaceData(data)) return false;
+    const serialized = JSON.stringify(data);
+    targetStorage.setItem(PACE_SAFETY_BACKUP_KEY, serialized);
+    return targetStorage.getItem(PACE_SAFETY_BACKUP_KEY) === serialized;
+  } catch { return false; }
+}
+
+export function restoreSafetySnapshot({ storage } = {}) {
+  try {
+    const targetStorage = getStorage(storage);
+    if (!targetStorage) return false;
+    const raw = targetStorage.getItem(PACE_SAFETY_BACKUP_KEY);
+    if (raw === null) return false;
+    const parsed = JSON.parse(raw);
+    return replacePaceData(parsed, { storage: targetStorage });
+  } catch { return false; }
+}
+
+export function recordSuccessfulBackup(timestamp = Date.now(), { storage } = {}) {
+  try {
+    if (!Number.isFinite(timestamp) || timestamp <= 0) return false;
+    const targetStorage = getStorage(storage);
+    if (!targetStorage) return false;
+    targetStorage.setItem(PACE_LAST_BACKUP_KEY, String(timestamp));
+    return targetStorage.getItem(PACE_LAST_BACKUP_KEY) === String(timestamp);
+  } catch { return false; }
+}
+
+export function readLastSuccessfulBackup({ storage } = {}) {
+  try {
+    const value = getStorage(storage)?.getItem(PACE_LAST_BACKUP_KEY);
+    const timestamp = Number(value);
+    return value && Number.isFinite(timestamp) && timestamp > 0 ? timestamp : null;
+  } catch { return null; }
 }
