@@ -33,6 +33,7 @@ import { useSavingsGoals } from "@/lib/hooks/useSavingsGoals";
 import { usePreferences } from "@/lib/hooks/usePreferences";
 import { usePaceData } from "@/components/data/PaceDataProvider";
 import { getSavingsGoalBalance } from "@/lib/savings-ledger.mjs";
+import { isBackupReminderDue } from "@/lib/pace-storage";
 import ShiftDialog from "@/components/work-log/ShiftDialog";
 
 const axisDate = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric" });
@@ -366,7 +367,6 @@ function DashboardContent() {
   const [savedToast, setSavedToast] = useState(null);
   const [highlightedShiftId, setHighlightedShiftId] = useState(null);
   const { lastSuccessfulBackup, createUserBackup } = usePaceData();
-  const [backupDate, setBackupDate] = useState(lastSuccessfulBackup);
   const [backupMessage, setBackupMessage] = useState("");
   const [backupBusy, setBackupBusy] = useState(false);
   const savedToastId = savedToast?.id;
@@ -387,14 +387,14 @@ function DashboardContent() {
   const dashboard = deriveDashboardData(shifts, today, payrollPeriods, nextPayday);
   const payoutDate = getNextPayday(nextPayday, today);
   const counterKey = storageStatus === "loading" ? "loading" : "loaded";
-  const backupDue = !backupDate || Date.now() - backupDate > 14 * 24 * 60 * 60 * 1000;
+  const backupDue = isBackupReminderDue(lastSuccessfulBackup);
 
   return (
     <div className="pace-stagger space-y-5 sm:space-y-6">
       {storageStatus === "corrupt" && <p role="alert" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Stored Pace data is malformed or from a newer version. It was left untouched, and new changes cannot be saved until the data is readable by this version.</p>}
       {storageStatus === "unavailable" && <p role="status" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Browser storage is unavailable or blocked. Changes cannot be saved here.</p>}
       {dashboard.hasPaydayDisagreement && <p role="status" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">A payroll-period payday does not match the saved 14-day payday schedule. Neither date was changed; review Pay Periods and Settings.</p>}
-      {backupDue && <section className="flex flex-col gap-3 rounded-control border border-purple/15 bg-tint/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between" aria-label="Backup reminder"><div className="text-sm leading-5"><p className="font-bold text-purple-deep">{backupDate ? "It’s been a while since your last backup." : "Keep a copy of your Pace data."}</p><p className="mt-0.5 text-muted">{backupDate ? `Last successful backup: ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(backupDate)}` : "No backup has been recorded yet."}</p>{backupMessage && <p role="status" className="mt-1 text-muted">{backupMessage}</p>}</div><button type="button" disabled={backupBusy || storageStatus === "loading" || storageStatus === "corrupt" || storageStatus === "unavailable"} onClick={async () => { setBackupBusy(true); const ok = await createUserBackup(); setBackupBusy(false); setBackupMessage(ok ? "Backup saved or shared successfully." : "Backup failed. Your backup date was not changed."); if (ok) setBackupDate(Date.now()); }} className="min-h-10 shrink-0 rounded-full bg-accent bg-(image:--pace-action) px-4 text-sm font-bold text-white disabled:opacity-50">{backupBusy ? "Saving…" : "Back Up Now"}</button></section>}
+      {backupDue && <section className="flex flex-col gap-3 rounded-control border border-purple/15 bg-tint/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between" aria-label="Backup reminder"><div className="text-sm leading-5"><p className="font-bold text-purple-deep">{lastSuccessfulBackup ? "It’s been a while since your last backup." : "Keep a copy of your Pace data."}</p><p className="mt-0.5 text-muted">{lastSuccessfulBackup ? `Last successful backup: ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(lastSuccessfulBackup)}` : "No backup has been recorded yet."}</p>{backupMessage && <p role="status" className="mt-1 text-muted">{backupMessage}</p>}</div><button type="button" disabled={backupBusy || storageStatus === "loading" || storageStatus === "corrupt" || storageStatus === "unavailable"} onClick={async () => { setBackupBusy(true); const ok = await createUserBackup(); setBackupBusy(false); setBackupMessage(ok ? "Backup saved or shared successfully." : "Backup failed. Your backup date was not changed."); }} className="min-h-10 shrink-0 rounded-full bg-accent bg-(image:--pace-action) px-4 text-sm font-bold text-white disabled:opacity-50">{backupBusy ? "Saving…" : "Back Up Now"}</button></section>}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
         <EarningsChart today={today} total={dashboard.monthlyEarnings} chart={dashboard.chart} shiftCount={dashboard.totalShiftCount} animations={preferences.animations} counterKey={counterKey} />
         <PayoutCard amount={dashboard.pendingSalary} date={payoutDate} hasPayday={Boolean(nextPayday)} animations={preferences.animations} counterKey={counterKey} />

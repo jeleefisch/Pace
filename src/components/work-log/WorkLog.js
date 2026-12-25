@@ -97,7 +97,7 @@ export default function WorkLog() {
     })) return;
     const deleted = await deleteShift(shift.id);
     if (!deleted) {
-      setSaveError("Shift could not be deleted. It remains available in the list so you can retry.");
+      setSaveError("Shift could not be deleted or safety-snapshotted. It remains available in the list so you can retry.");
       return;
     }
     setSaveError("");

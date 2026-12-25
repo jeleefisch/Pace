@@ -116,7 +116,7 @@ export default function PayrollPeriods() {
       confirmLabel: "Delete period",
     })) return;
     if (!await deletePayrollPeriod(period.id)) {
-      setMessage("Payroll period could not be deleted. Check its payment history and storage status.");
+      setMessage("Payroll period could not be deleted or safety-snapshotted. Check its payment history and storage status.");
       return;
     }
     setMessage("Payroll period deleted. Its shifts remain in the Work Log.");
@@ -206,7 +206,7 @@ export default function PayrollPeriods() {
       confirmLabel: "Undo payment",
     })) return;
     if (!await undoPayrollPayment(period.id, payment.id)) {
-      setMessage("Payment could not be undone. Check browser storage and try again.");
+      setMessage("Payment could not be undone or safety-snapshotted. Check browser storage and try again.");
       return;
     }
     setMessage("Payment undone. The period balance and shift statuses were recalculated.");

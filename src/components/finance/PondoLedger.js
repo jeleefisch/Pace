@@ -38,7 +38,7 @@ export default function PondoLedger() {
       message: `Delete this ${entry.type === "in" ? "money-in" : "money-out"} entry from ${formatShiftDate(entry.date)}?`,
       confirmLabel: "Delete entry",
     })) return;
-    if (!await deletePondoTransaction(entry.id)) setMessage("This entry cannot be deleted because it would make the Pondo balance negative at some point in the history.");
+    if (!await deletePondoTransaction(entry.id)) setMessage("This entry could not be deleted or safety-snapshotted. It may also be blocked if deletion would make the Pondo balance negative in its history.");
     else setMessage("");
   }
 

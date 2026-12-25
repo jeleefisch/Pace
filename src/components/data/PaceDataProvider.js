@@ -7,7 +7,7 @@ import { playPaceSound } from "@/lib/pace-effects";
 import { fromCentavos } from "@/lib/payroll-periods.mjs";
 import { getPondoBalanceCentavos } from "@/lib/savings-ledger.mjs";
 import { formatDateKey, parseLocalDate } from "@/lib/dashboard-data";
-import { createSafetySnapshot, parsePaceBackup, readLastSuccessfulBackup, recordSuccessfulBackup } from "@/lib/pace-storage";
+import { createSafetySnapshot, parsePaceBackup, readLastSuccessfulBackup, recordSuccessfulBackup, PACE_STORAGE_VERSION } from "@/lib/pace-storage";
 import { downloadText } from "@/lib/download-text";
 import { PAY_RATE_HISTORY_START_DATE } from "@/config/pay-rates";
 import { previewShiftRecalculation } from "@/lib/shift-recalculation.mjs";
@@ -33,6 +33,7 @@ function getPersistentData(state) {
 
 export function PaceDataProvider({ children }) {
   const [state, dispatch] = useReducer(paceReducer, initialPaceState);
+  const [backupTimestamp, setBackupTimestamp] = useState(readLastSuccessfulBackup);
 
   useEffect(() => {
     let active = true;
@@ -57,6 +58,19 @@ export function PaceDataProvider({ children }) {
       if (unavailableStatuses.includes(state.storageStatus)) return false;
       const nextState = paceReducer(state, action);
       if (nextState === state) return false;
+
+      const destructiveActions = new Set([
+        "shifts/delete",
+        "payroll-periods/delete",
+        "payroll-periods/payment-delete",
+        "pondo/delete",
+        "savings-goals/delete",
+        "savings-transactions/delete",
+        "savings-transfers/delete",
+        "iphone-financing/payment-undo",
+        "shifts/recalculate-undo",
+      ]);
+      if (destructiveActions.has(action.type) && !createSafetySnapshot()) return false;
 
       const result = await paceRepository.save(getPersistentData(nextState));
       if (!result.ok) {
@@ -141,14 +155,23 @@ export function PaceDataProvider({ children }) {
         })) return { ok: false, reason: "write-blocked" };
         return { ok: true, changes: preview.changes };
       },
-      lastSuccessfulBackup: readLastSuccessfulBackup(),
+      lastSuccessfulBackup: backupTimestamp,
       async createUserBackup() {
         if (unavailableStatuses.includes(state.storageStatus)) return false;
-        const data = { version: 7, ...getPersistentData(state) };
+        const result = parsePaceBackup({ version: PACE_STORAGE_VERSION, ...getPersistentData(state) });
+        if (!result.ok) return false;
         const date = new Date();
         const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-        if (!await downloadText(`pace-backup-${dateKey}.json`, JSON.stringify(data, null, 2))) return false;
-        return recordSuccessfulBackup(Date.now());
+        if (!await downloadText(`pace-backup-${dateKey}.json`, JSON.stringify(result.data, null, 2))) return false;
+        const timestamp = Date.now();
+        if (!recordSuccessfulBackup(timestamp)) return false;
+        setBackupTimestamp(timestamp);
+        return true;
+      },
+      async recordUserBackup(timestamp = Date.now()) {
+        if (!recordSuccessfulBackup(timestamp)) return false;
+        setBackupTimestamp(timestamp);
+        return true;
       },
       async undoShiftRecalculation(changes) {
         return persist({ type: "shifts/recalculate-undo", changes });
@@ -229,7 +252,7 @@ export function PaceDataProvider({ children }) {
       thirteenthMonthPriorPayYear: state.thirteenthMonthPriorPayYear,
       thirteenthMonthPriorPayByYear: state.thirteenthMonthPriorPayByYear,
     };
-  }, [state]);
+  }, [state, backupTimestamp]);
 
   useEffect(() => {
     if (typeof document === "undefined") return;

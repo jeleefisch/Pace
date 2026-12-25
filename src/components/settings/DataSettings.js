@@ -13,7 +13,7 @@ import OrbitArt from "@/components/ui/OrbitArt";
 
 export default function DataSettings() {
   const { storageStatus, storageReason } = useStorageStatus();
-  const { importPaceData, resetPaceData, shifts, payRateHistory, payrollPeriods, nextPayday, pondoTransactions, savingsGoals, iphoneFinancingPlan, thirteenthMonthPriorPay, thirteenthMonthPriorPayYear, thirteenthMonthPriorPayByYear, preferences } = usePaceData();
+  const { importPaceData, resetPaceData, recordUserBackup, shifts, payRateHistory, payrollPeriods, nextPayday, pondoTransactions, savingsGoals, iphoneFinancingPlan, thirteenthMonthPriorPay, thirteenthMonthPriorPayYear, thirteenthMonthPriorPayByYear, preferences } = usePaceData();
   const fileInput = useRef(null);
   const resetDialog = useRef(null);
   const confirm = useConfirmDialog();
@@ -61,7 +61,7 @@ export default function DataSettings() {
       setMessage("Backup export failed. No data was changed.");
       return;
     }
-    setMessage("Full Pace backup downloaded.");
+    setMessage(await recordUserBackup() ? "Full Pace backup saved or shared successfully." : "Full Pace backup saved, but the backup date could not be recorded.");
   }
 
   async function selectBackup(event) {
@@ -102,7 +102,7 @@ export default function DataSettings() {
     });
     if (!confirmed) return;
     if (!await importPaceData(pending)) {
-      setMessage("Backup not imported: Pace could not write the validated data. Existing data was left unchanged.");
+      setMessage("Backup not imported: Pace could not create a safety snapshot or write the validated data. Existing data was left unchanged.");
       return;
     }
     setPending(null);
@@ -134,7 +134,7 @@ export default function DataSettings() {
       return;
     }
     if (!await resetPaceData()) {
-      setMessage("Reset failed. Stored Pace data was left unchanged.");
+      setMessage("Reset failed because Pace could not create its safety snapshot or clear storage. Stored data was left unchanged.");
       return;
     }
     resetDialog.current?.close();

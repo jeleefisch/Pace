@@ -413,3 +413,9 @@ export function readLastSuccessfulBackup({ storage } = {}) {
     return value && Number.isFinite(timestamp) && timestamp > 0 ? timestamp : null;
   } catch { return null; }
 }
+
+export function isBackupReminderDue(lastSuccessfulBackup, now = Date.now()) {
+  return !Number.isFinite(lastSuccessfulBackup) ||
+    lastSuccessfulBackup <= 0 ||
+    now - lastSuccessfulBackup > 14 * 24 * 60 * 60 * 1000;
+}

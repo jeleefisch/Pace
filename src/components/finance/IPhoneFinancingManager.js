@@ -361,7 +361,7 @@ export default function IPhoneFinancingManager() {
       confirmLabel: "Undo payment",
     })) return;
     if (!await undoIPhoneFinancingPayment(payment.id)) {
-      setMessage("Payment remains recorded. The payment and linked savings history were left unchanged.");
+      setMessage("Payment remains recorded. A safety snapshot may have failed; the payment and linked savings history were left unchanged.");
     } else {
       setMessage("Payment undone. The linked iPhone savings withdrawal was reversed with it.");
     }

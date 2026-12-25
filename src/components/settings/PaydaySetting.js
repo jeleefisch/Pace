@@ -75,7 +75,7 @@ function PayRateHistorySettings({
       setRecalculationMessage("Safety backup unavailable. No shifts were changed.");
       return;
     }
-    if (!downloadText(
+    if (!await downloadText(
       `pace-before-rate-recalculation-${getDeviceDateKey()}.json`,
       safetyCopy.raw,
     )) {
@@ -87,7 +87,9 @@ function PayRateHistorySettings({
     if (!result.ok) {
       setRecalculationMessage(result.reason === "no-eligible-shifts"
         ? "No eligible shifts remain to recalculate."
-        : "Recalculation could not be saved. Existing shifts were left unchanged.");
+        : result.reason === "snapshot-failed"
+          ? "Safety snapshot failed. No shifts were changed."
+          : "Recalculation could not be saved. Existing shifts were left unchanged.");
       return;
     }
     setRecalculationUndo(result.changes);

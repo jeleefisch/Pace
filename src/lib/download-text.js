@@ -32,6 +32,19 @@ export async function downloadText(name, text, { safety = false } = {}) {
     }
   }
 
+  if (!safety && typeof navigator !== "undefined" && typeof File !== "undefined" &&
+    typeof navigator.share === "function") {
+    try {
+      const file = new File([text], safeFileName(name), { type: "application/json" });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: "Pace backup" });
+        return true;
+      }
+    } catch {
+      // Sharing can be dismissed or unavailable; continue with a regular download.
+    }
+  }
+
   if (safety) {
     try {
       if (!window.showSaveFilePicker) return false;

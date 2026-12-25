@@ -145,7 +145,7 @@ export default function SavingsGoalManager({ iphoneOnly = false }) {
       confirmLabel: "Archive goal",
     })) return;
     if (!await deleteSavingsGoal(goal.id)) {
-      setMessage("This goal could not be archived. Its history and balance have been left unchanged.");
+      setMessage("This goal could not be archived or safety-snapshotted. Its history and balance have been left unchanged.");
       return;
     }
     setMessage(`${goal.name} was archived. Its history remains available below.`);
@@ -187,7 +187,7 @@ export default function SavingsGoalManager({ iphoneOnly = false }) {
       confirmLabel: "Undo transfer",
     })) return;
     if (!await undoSavingsTransfer(transferId)) {
-      setMessage("This transfer remains recorded. It cannot be undone if doing so would make either goal's balance negative; replenish the receiving goal first.");
+      setMessage("This transfer remains recorded. A safety snapshot may have failed, or undoing it would make a goal balance negative; replenish the receiving goal first.");
     } else {
       setMessage("Transfer undone. Both goal balances and histories were updated.");
     }
