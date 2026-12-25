@@ -1,5 +1,6 @@
 import {
   ChartNoAxesCombined,
+  ChartNoAxesColumnIncreasing,
   ClipboardList,
   Gift,
   CalendarDays,
@@ -11,6 +12,7 @@ import {
 
 export const navigationItems = [
   { label: "Dashboard", href: "/", icon: ChartNoAxesCombined },
+  { label: "Insights", href: "/insights", icon: ChartNoAxesColumnIncreasing },
   { label: "Work Log", href: "/work-log", icon: ClipboardList },
   {
     label: "Pondo",
@@ -34,6 +36,7 @@ export const routeItems = navigationItems.flatMap((item) => [item, ...(item.chil
 
 export const pageDescriptions = {
   "/": "Here's a little overview of your money and work.",
+  "/insights": "Explore monthly and yearly earnings, plus savings goal estimates.",
   "/work-log": "Keep track of your hours and the shifts you’ve completed.",
   "/payroll": "An overview of your Pondo balance and transaction history.",
   "/payroll-periods": "Track scheduled pay periods, payments, and outstanding amounts.",
