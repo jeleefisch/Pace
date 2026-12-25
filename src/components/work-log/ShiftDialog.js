@@ -15,12 +15,12 @@ function getYesterdayKey() {
   return getDeviceDateKey(yesterday);
 }
 
-export default function ShiftDialog({ shift = null, existingShifts = [], payRateHistory, onClose, onSave }) {
+export default function ShiftDialog({ shift = null, initialValues = null, preventDuplicate = false, existingShifts = [], payRateHistory, onClose, onSave }) {
   const dialog = useRef(null);
   const submitting = useRef(false);
-  const [date, setDate] = useState(() => shift?.date ?? getDeviceDateKey());
-  const [shiftType, setShiftType] = useState(() => shift?.shiftType ?? "day");
-  const [overtimeHours, setOvertimeHours] = useState(() => String(shift?.overtimeHours ?? 0));
+  const [date, setDate] = useState(() => shift?.date ?? initialValues?.date ?? getDeviceDateKey());
+  const [shiftType, setShiftType] = useState(() => shift?.shiftType ?? initialValues?.shiftType ?? "day");
+  const [overtimeHours, setOvertimeHours] = useState(() => String(shift?.overtimeHours ?? initialValues?.overtimeHours ?? 0));
   const [error, setError] = useState("");
   const [duplicateConfirmed, setDuplicateConfirmed] = useState(false);
 
@@ -91,6 +91,10 @@ export default function ShiftDialog({ shift = null, existingShifts = [], payRate
       return;
     }
     if (conflicts.sameType && !duplicateConfirmed) {
+      if (preventDuplicate) {
+        setError(`A ${shiftType} shift is already saved for ${formatShiftDate(date)}. Edit the existing shift instead of creating a duplicate.`);
+        return;
+      }
       setDuplicateConfirmed(true);
       return;
     }

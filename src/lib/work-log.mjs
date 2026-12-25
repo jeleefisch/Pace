@@ -11,6 +11,32 @@ export function filterWorkLogShifts(shifts, { month = "all", paymentStatus = "al
     );
 }
 
+function formatDateKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+export function getPreviousDateKey(today = new Date()) {
+  if (!(today instanceof Date) || Number.isNaN(today.getTime())) return "";
+  return formatDateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1, 12));
+}
+
+export function createShiftCopyPreset(shifts, mode, today = new Date()) {
+  if (!Array.isArray(shifts) || !shifts.length || !(today instanceof Date) || Number.isNaN(today.getTime())) return null;
+  const todayKey = formatDateKey(today);
+  const source = mode === "yesterday"
+    ? shifts.find((shift) => shift.date === getPreviousDateKey(today))
+    : mode === "last"
+      ? shifts[0]
+      : null;
+  if (!source || !["day", "night"].includes(source.shiftType)) return null;
+
+  return {
+    date: todayKey,
+    shiftType: source.shiftType,
+    overtimeHours: Number.isFinite(source.overtimeHours) ? source.overtimeHours : 0,
+  };
+}
+
 export function detectShiftDateConflicts(shifts, candidate) {
   const sameDate = shifts.filter((shift) =>
     shift.id !== candidate.id && shift.date === candidate.date

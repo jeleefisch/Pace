@@ -7,9 +7,11 @@ import {
   CalendarDays,
   Check,
   Clock3,
+  Pencil,
   PiggyBank,
   Smartphone,
   Sparkles,
+  Trash2,
   TrendingUp,
   Plus,
 } from "lucide-react";
@@ -34,8 +36,11 @@ import { usePreferences } from "@/lib/hooks/usePreferences";
 import { usePaceData } from "@/components/data/PaceDataProvider";
 import { getSavingsGoalBalance } from "@/lib/savings-ledger.mjs";
 import { isBackupReminderDue } from "@/lib/pace-storage";
+import { createShiftCopyPreset, detectShiftDateConflicts } from "@/lib/work-log.mjs";
+import { getPayrollPeriodForShift, hasPayrollPayments } from "@/lib/payroll-periods.mjs";
 import ShiftDialog from "@/components/work-log/ShiftDialog";
 import PaydaySummary from "@/components/finance/PaydaySummary";
+import { useConfirmDialog } from "@/components/ui/ConfirmDialogProvider";
 
 const axisDate = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric" });
 
@@ -301,16 +306,21 @@ function SavingsGoals({ goals, animations, counterKey }) {
   );
 }
 
-function RecentShifts({ shifts, onAdd, disabled, highlightedShiftId, celebrations, animations }) {
+function RecentShifts({ shifts, onAdd, onCopyYesterday, onRepeatLast, onEdit, onDelete, quickMessage, message, disabled, highlightedShiftId, celebrations, animations }) {
   return (
     <section aria-labelledby="recent-shifts-title" className="min-w-0 overflow-hidden rounded-panel border border-line bg-surface shadow-panel motion-safe:animate-pace-page">
-      <div className="px-5 py-5 sm:px-6">
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-5 sm:px-6">
+        <div className="min-w-0 flex-1">
           <h2 id="recent-shifts-title" className="font-display text-[2rem] font-medium leading-none tracking-[-0.025em]">Recent Work Shifts</h2>
           <p className="mt-2 text-sm text-muted">Your latest logged hours</p>
         </div>
-        <button type="button" disabled={disabled} onClick={onAdd} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent bg-(image:--pace-action) px-4 py-2 text-sm font-bold text-white shadow-[0_2px_6px_#55467f2b] transition duration-200 ease-pace hover:shadow-[0_4px_12px_#55467f48] hover:brightness-110 motion-safe:enabled:active:scale-[.97] active:brightness-95 active:duration-100 disabled:cursor-wait disabled:opacity-60"><Plus aria-hidden="true" size={16} />Add Shift</button>
+        <div className="flex max-w-full flex-wrap items-center gap-2">
+          <button type="button" disabled={disabled} onClick={onCopyYesterday} className="min-h-9 rounded-full border border-line bg-surface px-3 text-xs font-bold text-purple-deep transition-colors hover:bg-tint disabled:cursor-wait disabled:opacity-60">Same as Yesterday</button>
+          <button type="button" disabled={disabled} onClick={onRepeatLast} className="min-h-9 rounded-full border border-line bg-surface px-3 text-xs font-bold text-purple-deep transition-colors hover:bg-tint disabled:cursor-wait disabled:opacity-60">Repeat Last Shift</button>
+          <button type="button" disabled={disabled} onClick={onAdd} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full bg-accent bg-(image:--pace-action) px-3 text-xs font-bold text-white shadow-sm transition duration-200 ease-pace hover:brightness-110 disabled:cursor-wait disabled:opacity-60"><Plus aria-hidden="true" size={14} />Add Shift</button>
+        </div>
       </div>
+      {(quickMessage || message) && <p role="status" aria-live="polite" className="border-t border-line bg-tint/60 px-5 py-2.5 text-sm leading-5 text-purple-deep sm:px-6">{message || quickMessage}</p>}
       {shifts.length > 0 ? (
         <ul>
           {shifts.map((shift) => (
@@ -322,7 +332,11 @@ function RecentShifts({ shifts, onAdd, disabled, highlightedShiftId, celebration
                 <time dateTime={shift.date} className="font-bold">{formatShiftDate(shift.date)}</time>
                 <p className="text-muted">{formatShiftWeekday(shift.date)}{shift.shiftType ? ` · ${shift.shiftType === "night" ? "Night" : "Day"}` : ""} · {shift.hours} {shift.hours === 1 ? "hour" : "hours"}{shift.overtimeHours > 0 ? ` · ${shift.overtimeHours} OT` : ""}</p>
               </div>
-              <span className="max-w-[40%] break-words text-right font-bold tabular-nums">{formatMoney(shift.amount)}</span>
+              <span className="max-w-[35%] break-words text-right font-bold tabular-nums">{formatMoney(shift.amount)}</span>
+              <div className="flex shrink-0 items-center gap-1">
+                <button type="button" disabled={disabled} onClick={() => onEdit(shift)} aria-label={`Edit ${shift.shiftType} shift on ${formatShiftDate(shift.date)}`} className="grid size-9 place-items-center rounded-full border border-line text-purple-deep transition-colors hover:bg-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple disabled:cursor-not-allowed disabled:opacity-50"><Pencil aria-hidden="true" size={15} /></button>
+                <button type="button" disabled={disabled} onClick={() => onDelete(shift)} aria-label={`Delete ${shift.shiftType} shift on ${formatShiftDate(shift.date)}`} className="grid size-9 place-items-center rounded-full border border-line text-red-700 transition-colors hover:border-red-200 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple disabled:cursor-not-allowed disabled:opacity-50"><Trash2 aria-hidden="true" size={15} /></button>
+              </div>
             </li>
           ))}
         </ul>
@@ -360,11 +374,17 @@ function ShiftSavedToast({ animated }) {
 }
 
 function DashboardContent() {
-  const { shifts, payrollPeriods, storageStatus, addShift, playSound, celebrate } = useShifts();
+  const confirm = useConfirmDialog();
+  const { shifts, payRateHistory, payrollPeriods, storageStatus, addShift, updateShift, deleteShift, playSound, celebrate } = useShifts();
   const { savingsGoals } = useSavingsGoals();
   const { nextPayday, preferences } = usePreferences();
   const [today, setToday] = useState(null);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [editingShift, setEditingShift] = useState(null);
+  const [shiftPrefill, setShiftPrefill] = useState(null);
+  const [preventDuplicate, setPreventDuplicate] = useState(false);
+  const [quickMessage, setQuickMessage] = useState("");
+  const [recentMessage, setRecentMessage] = useState("");
   const [savedToast, setSavedToast] = useState(null);
   const [highlightedShiftId, setHighlightedShiftId] = useState(null);
   const { lastSuccessfulBackup, createUserBackup } = usePaceData();
@@ -390,6 +410,89 @@ function DashboardContent() {
   const counterKey = storageStatus === "loading" ? "loading" : "loaded";
   const backupDue = isBackupReminderDue(lastSuccessfulBackup);
 
+  function openAddShift() {
+    setEditingShift(null);
+    setShiftPrefill(null);
+    setPreventDuplicate(false);
+    setQuickMessage("");
+    setAddDialogOpen(true);
+  }
+
+  function openQuickCopy(mode) {
+    const preset = createShiftCopyPreset(shifts, mode, new Date());
+    if (!preset) {
+      setQuickMessage(mode === "yesterday"
+        ? "No shift was recorded yesterday. You can add a shift manually."
+        : "Your Work Log is empty. Add your first shift manually.");
+      return;
+    }
+    const conflict = detectShiftDateConflicts(shifts, {
+      id: undefined,
+      date: preset.date,
+      shiftType: preset.shiftType,
+    });
+    if (conflict.sameType) {
+      setQuickMessage(`A ${preset.shiftType} shift is already recorded today. Edit it from Recent Work Shifts instead of creating a duplicate.`);
+      return;
+    }
+    setEditingShift(null);
+    setShiftPrefill(preset);
+    setPreventDuplicate(true);
+    setQuickMessage("");
+    setAddDialogOpen(true);
+  }
+
+  function openEditShift(shift) {
+    const period = getPayrollPeriodForShift(payrollPeriods, shift.id);
+    if (hasPayrollPayments(period)) {
+      setRecentMessage("This shift belongs to a payroll period with payments. Undo those payments before editing it.");
+      return;
+    }
+    setRecentMessage("");
+    setEditingShift(shift);
+    setShiftPrefill(null);
+    setPreventDuplicate(false);
+    setAddDialogOpen(true);
+  }
+
+  async function deleteRecentShift(shift) {
+    const period = getPayrollPeriodForShift(payrollPeriods, shift.id);
+    if (hasPayrollPayments(period)) {
+      setRecentMessage("This shift belongs to a payroll period with payments. Undo those payments before deleting it.");
+      return;
+    }
+    if (!await confirm({
+      title: "Delete shift?",
+      message: `Delete the ${shift.shiftType} shift on ${formatShiftDate(shift.date)}? This will also remove it from any unpaid payroll period.`,
+      confirmLabel: "Delete shift",
+    })) return;
+    if (!await deleteShift(shift.id)) {
+      setRecentMessage("Shift could not be deleted. Its record was left unchanged; check storage and try again.");
+      return;
+    }
+    setRecentMessage("");
+  }
+
+  async function saveDashboardShift(shift) {
+    const isFirstShift = !editingShift && shifts.length === 0;
+    const saved = await (editingShift ? updateShift(shift) : addShift(shift));
+    if (!saved) return false;
+    if (!editingShift) {
+      playSound("shift");
+      if (isFirstShift) celebrate("shift");
+      const animatedCelebration = preferences.celebrations && preferences.animations;
+      setHighlightedShiftId(preferences.celebrations ? shift.id : null);
+      setSavedToast({ id: shift.id, animatedCelebration });
+    }
+    setAddDialogOpen(false);
+    setEditingShift(null);
+    setShiftPrefill(null);
+    setPreventDuplicate(false);
+    setQuickMessage("");
+    setRecentMessage("");
+    return true;
+  }
+
   return (
     <div className="pace-stagger space-y-5 sm:space-y-6">
       {storageStatus === "corrupt" && <p role="alert" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Stored Pace data is malformed or from a newer version. It was left untouched, and new changes cannot be saved until the data is readable by this version.</p>}
@@ -404,10 +507,10 @@ function DashboardContent() {
       <OverviewMetrics data={dashboard} animations={preferences.animations} counterKey={counterKey} />
       <SavingsGoals goals={savingsGoals} animations={preferences.animations} counterKey={counterKey} />
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
-        <RecentShifts shifts={dashboard.recentShifts} onAdd={() => setAddDialogOpen(true)} disabled={storageStatus === "loading"} highlightedShiftId={highlightedShiftId} celebrations={preferences.celebrations} animations={preferences.animations} />
+        <RecentShifts shifts={dashboard.recentShifts} onAdd={openAddShift} onCopyYesterday={() => openQuickCopy("yesterday")} onRepeatLast={() => openQuickCopy("last")} onEdit={openEditShift} onDelete={deleteRecentShift} quickMessage={quickMessage} message={recentMessage} disabled={storageStatus === "loading" || storageStatus === "corrupt" || storageStatus === "unavailable"} highlightedShiftId={highlightedShiftId} celebrations={preferences.celebrations} animations={preferences.animations} />
         <ProgressNote />
       </div>
-      {addDialogOpen && <ShiftDialog existingShifts={shifts} onClose={() => setAddDialogOpen(false)} onSave={async (shift) => { const saved = await addShift(shift); if (saved) { playSound("shift"); const animatedCelebration = preferences.celebrations && preferences.animations; if (animatedCelebration) celebrate("shift"); setHighlightedShiftId(preferences.celebrations ? shift.id : null); setSavedToast({ id: shift.id, animatedCelebration }); setAddDialogOpen(false); } return saved; }} />}
+      {addDialogOpen && <ShiftDialog key={editingShift?.id ?? (shiftPrefill ? `${shiftPrefill.date}-${shiftPrefill.shiftType}-${shiftPrefill.overtimeHours}` : "new-shift")} shift={editingShift} initialValues={shiftPrefill} preventDuplicate={preventDuplicate} existingShifts={shifts} payRateHistory={payRateHistory} onClose={() => { setAddDialogOpen(false); setEditingShift(null); setShiftPrefill(null); setPreventDuplicate(false); }} onSave={saveDashboardShift} />}
       {savedToast && <ShiftSavedToast key={savedToast.id} animated={savedToast.animatedCelebration} />}
     </div>
   );
