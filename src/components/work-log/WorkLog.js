@@ -6,7 +6,7 @@ import { useShifts } from "@/lib/hooks/useShifts";
 import { SHIFT_HOURS } from "@/config/pay-rates";
 import { formatMoney, formatShiftDate, formatShiftWeekday } from "@/lib/dashboard-data";
 import { sumShiftEarnings } from "@/lib/pace-calculations.mjs";
-import { filterWorkLogShifts, getShiftRowWarnings, restoreDeletedShift } from "@/lib/work-log.mjs";
+import { filterWorkLogShifts, getShiftRowWarnings, nextOpenSwipeRow, resolveSwipeReveal, restoreDeletedShift } from "@/lib/work-log.mjs";
 import { getPayrollPeriodForShift, hasPayrollPayments } from "@/lib/payroll-periods.mjs";
 import Badge from "@/components/ui/Badge";
 import Card from "@/components/ui/Card";
@@ -25,6 +25,8 @@ export default function WorkLog() {
   const [paymentFilter, setPaymentFilter] = useState("all");
   const [deletedShifts, setDeletedShifts] = useState([]);
   const [saveError, setSaveError] = useState("");
+  const [openSwipeId, setOpenSwipeId] = useState(null);
+  const swipeStart = useRef(null);
   const deleteToken = useRef(0);
   const undoInProgress = useRef(false);
 
@@ -72,13 +74,15 @@ export default function WorkLog() {
     return true;
   }
 
-  async function togglePaid(shift) {
+  async function setPaid(shift, paid) {
     if (getPayrollPeriodForShift(payrollPeriods, shift.id)) {
       setSaveError("This shift is assigned to a payroll period. Remove it from the period before changing its Paid status.");
       return;
     }
-    const paid = !shift.paid;
-    if (await setShiftPaid(shift.id, paid) && paid) {
+    const saved = await setShiftPaid(shift.id, paid);
+    if (!saved) return;
+    setOpenSwipeId(null);
+    if (paid) {
       playSound("paid");
       celebrate("paid");
     }
@@ -174,7 +178,12 @@ export default function WorkLog() {
           const assignedPeriod = getPayrollPeriodForShift(payrollPeriods, shift.id);
           const paymentLocked = hasPayrollPayments(assignedPeriod);
           return (
-          <li key={shift.id} className="flex flex-wrap items-center gap-3 border-t border-line/80 px-5 py-4 transition-colors hover:bg-surface/70 sm:flex-nowrap sm:px-6">
+          <li key={shift.id} onPointerDown={(event) => { swipeStart.current = event.pointerType === "touch" ? { id: shift.id, pointerId: event.pointerId, x: event.clientX, y: event.clientY } : null; }} onPointerUp={(event) => { const start = swipeStart.current; swipeStart.current = null; if (start?.id === shift.id && start.pointerId === event.pointerId && resolveSwipeReveal(start, { x: event.clientX, y: event.clientY })) setOpenSwipeId((current) => nextOpenSwipeRow(current, shift.id)); }} onPointerCancel={() => { swipeStart.current = null; }} className="relative overflow-hidden border-t border-line/80 touch-pan-y">
+            <div aria-hidden={openSwipeId !== shift.id} inert={openSwipeId !== shift.id} className={`absolute inset-y-0 right-0 flex w-40 items-center justify-center gap-1 bg-(image:--pace-pearl) px-2 transition-opacity duration-200 ${openSwipeId === shift.id ? "opacity-100" : "pointer-events-none opacity-0"}`}>
+              <button type="button" disabled={Boolean(assignedPeriod) || shift.paid} aria-label={`Mark shift on ${formatShiftDate(shift.date)} as paid`} onClick={() => setPaid(shift, true)} className="min-h-10 rounded-full border border-line bg-surface px-2 text-xs font-bold text-purple-deep disabled:opacity-50">Mark paid</button>
+              <button type="button" disabled={Boolean(assignedPeriod) || !shift.paid} aria-label={`Mark shift on ${formatShiftDate(shift.date)} as unpaid`} onClick={() => setPaid(shift, false)} className="min-h-10 rounded-full border border-line bg-surface px-2 text-xs font-bold text-purple-deep disabled:opacity-50">Mark unpaid</button>
+            </div>
+            <div className={`relative flex flex-wrap items-center gap-3 bg-paper px-5 py-4 transition-transform duration-200 ease-out hover:bg-surface/70 sm:flex-nowrap sm:px-6 ${openSwipeId === shift.id ? "-translate-x-40" : "translate-x-0"}`}>
             <span className="grid size-10 shrink-0 place-items-center rounded-2xl border border-line/70 bg-surface text-purple shadow-sm"><CalendarDays aria-hidden="true" size={17} /></span>
             <div className="min-w-0 flex-1">
               <p className="font-bold">{formatShiftDate(shift.date)}</p>
@@ -182,9 +191,12 @@ export default function WorkLog() {
             </div>
             <div className="min-w-24 text-left sm:text-right"><p className="font-bold tabular-nums">{formatMoney(shift.amount)}</p><div className="flex flex-wrap gap-1 sm:justify-end"><Badge>{shift.paid ? "Paid" : "Unpaid"}</Badge>{warnings.map((warning) => <Badge key={warning.id} tone={warning.id === "fields" ? "blue" : "purple"}><span title={warning.detail} aria-label={`${warning.label}. ${warning.detail}`}>{warning.label}</span></Badge>)}</div></div>
             <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
-              <button type="button" disabled={Boolean(assignedPeriod)} title={assignedPeriod ? "Paid status is managed by the payroll period." : undefined} onClick={() => togglePaid(shift)} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line px-3 text-xs font-bold text-purple-deep hover:bg-tint disabled:cursor-not-allowed disabled:opacity-50"><Check aria-hidden="true" size={14} />Mark {shift.paid ? "unpaid" : "paid"}</button>
+              <button type="button" disabled={Boolean(assignedPeriod)} title={assignedPeriod ? "Paid status is managed by the payroll period." : undefined} onClick={() => setPaid(shift, !shift.paid)} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line px-3 text-xs font-bold text-purple-deep hover:bg-tint disabled:cursor-not-allowed disabled:opacity-50 sm:hidden"><Check aria-hidden="true" size={14} />Mark {shift.paid ? "unpaid" : "paid"}</button>
+              <button type="button" disabled={Boolean(assignedPeriod) || shift.paid} title={assignedPeriod ? "Paid status is managed by the payroll period." : undefined} onClick={() => setPaid(shift, true)} className="hidden min-h-10 items-center gap-1.5 rounded-full border border-line px-3 text-xs font-bold text-purple-deep hover:bg-tint disabled:cursor-not-allowed disabled:opacity-50 sm:inline-flex"><Check aria-hidden="true" size={14} />Mark paid</button>
+              <button type="button" disabled={Boolean(assignedPeriod) || !shift.paid} title={assignedPeriod ? "Paid status is managed by the payroll period." : undefined} onClick={() => setPaid(shift, false)} className="hidden min-h-10 items-center gap-1.5 rounded-full border border-line px-3 text-xs font-bold text-purple-deep hover:bg-tint disabled:cursor-not-allowed disabled:opacity-50 sm:inline-flex"><Check aria-hidden="true" size={14} />Mark unpaid</button>
               <button type="button" disabled={paymentLocked} onClick={() => openEdit(shift)} aria-label={`Edit shift on ${formatShiftDate(shift.date)}`} className="grid size-10 place-items-center rounded-full border border-line text-purple-deep hover:bg-tint disabled:cursor-not-allowed disabled:opacity-50"><Pencil aria-hidden="true" size={15} /></button>
               <button type="button" disabled={paymentLocked} onClick={() => confirmDelete(shift)} aria-label={`Delete shift on ${formatShiftDate(shift.date)}`} className="grid size-10 place-items-center rounded-full border border-line text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"><Trash2 aria-hidden="true" size={15} /></button>
+            </div>
             </div>
             {assignedPeriod && <p className="w-full text-xs leading-5 text-muted">{paymentLocked ? "Undo period payments before editing or deleting this shift." : "Remove this shift from its payroll period before changing its Paid status."}</p>}
           </li>

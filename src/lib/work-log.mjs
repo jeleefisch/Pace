@@ -54,6 +54,17 @@ export function restoreDeletedShift(shifts, deletedShift) {
   return [deletedShift, ...shifts];
 }
 
+export function resolveSwipeReveal(start, end, { threshold = 48, dominance = 1.2 } = {}) {
+  if (![start?.x, start?.y, end?.x, end?.y].every(Number.isFinite)) return false;
+  const deltaX = end.x - start.x;
+  const deltaY = end.y - start.y;
+  return Math.abs(deltaX) >= threshold && Math.abs(deltaX) > Math.abs(deltaY) * dominance;
+}
+
+export function nextOpenSwipeRow(openId, rowId) {
+  return openId === rowId ? null : rowId;
+}
+
 export function getShiftRowWarnings(shift) {
   const missingRates = Boolean(
     shift &&
