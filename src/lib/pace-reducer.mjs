@@ -323,6 +323,37 @@ export function paceReducer(state, action) {
       const payrollPeriods = state.payrollPeriods.map((item) => item.id === period.id ? updated : item);
       return validatePayrollPeriods(payrollPeriods, shifts) ? { ...state, shifts, payrollPeriods } : state;
     }
+    case "payroll-periods/payment-update": {
+      const period = state.payrollPeriods.find((item) => item.id === action.periodId);
+      const existingPayment = period?.payments.find((payment) => payment.id === action.payment?.id);
+      if (!period || !existingPayment || !isValidPayrollPayment(action.payment) ||
+        state.payrollPeriods.some((item) => item.id !== period.id &&
+          item.payments.some((payment) => payment.id === action.payment.id))) return state;
+
+      const before = getPayrollPeriodFinancials(period, state.shifts);
+      let updated = {
+        ...period,
+        payments: period.payments.map((payment) => payment.id === action.payment.id ? action.payment : payment),
+      };
+      const after = getPayrollPeriodFinancials(updated, state.shifts);
+      let shifts = state.shifts;
+      if (before.status !== "received" && after.status === "received") {
+        updated.shiftPaidStatusSnapshot = period.shiftIds.map((id) => ({
+          shiftId: id,
+          paid: state.shifts.find((shift) => shift.id === id).paid,
+        }));
+        const periodShiftIds = new Set(period.shiftIds);
+        shifts = state.shifts.map((shift) => periodShiftIds.has(shift.id) ? { ...shift, paid: true } : shift);
+      } else if (before.status === "received" && after.status !== "received") {
+        const previousStatuses = new Map(period.shiftPaidStatusSnapshot.map((entry) => [entry.shiftId, entry.paid]));
+        shifts = state.shifts.map((shift) => previousStatuses.has(shift.id)
+          ? { ...shift, paid: previousStatuses.get(shift.id) }
+          : shift);
+        updated.shiftPaidStatusSnapshot = null;
+      }
+      const payrollPeriods = state.payrollPeriods.map((item) => item.id === period.id ? updated : item);
+      return validatePayrollPeriods(payrollPeriods, shifts) ? { ...state, shifts, payrollPeriods } : state;
+    }
     case "payroll-periods/payment-delete": {
       const period = state.payrollPeriods.find((item) => item.id === action.periodId);
       if (!period || !period.payments.some((payment) => payment.id === action.paymentId)) return state;

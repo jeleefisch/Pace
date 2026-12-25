@@ -32,6 +32,61 @@ export function calculateShiftPayBreakdown(shiftType, overtimeHours, rates) {
   };
 }
 
+export function calculatePayrollPeriodPayBreakdown(period, shifts) {
+  const shiftsById = new Map(shifts.map((shift) => [shift.id, shift]));
+  const totals = {
+    basicPayCentavos: 0,
+    overtimePayCentavos: 0,
+    nightDifferentialCentavos: 0,
+    otherEarningsCentavos: 0,
+    totalCentavos: 0,
+    hasNightOvertime: false,
+  };
+
+  for (const id of period.shiftIds) {
+    const shift = shiftsById.get(id);
+    if (!shift || !Number.isFinite(shift.amount)) continue;
+    const amountCentavos = toCentavos(shift.amount);
+    totals.totalCentavos += amountCentavos;
+
+    if (!Number.isFinite(shift.appliedRate)) {
+      totals.otherEarningsCentavos += amountCentavos;
+      continue;
+    }
+
+    const basicPay = shift.shiftType === "night"
+      ? Number.isFinite(shift.appliedBasicRate)
+        ? shift.appliedBasicRate
+        : shift.appliedRate - PAY_RATES.nightDifferential
+      : shift.appliedRate;
+    const basicPayCentavos = toCentavos(basicPay);
+    const nightDifferentialCentavos = shift.shiftType === "night"
+      ? Math.max(0, toCentavos(shift.appliedRate) - basicPayCentavos)
+      : 0;
+    const hasOvertime = Number.isFinite(shift.overtimeHours) && shift.overtimeHours > 0;
+    const canCalculateOvertime = hasOvertime && Number.isFinite(shift.appliedOvertimeRate);
+    const overtimePayCentavos = canCalculateOvertime
+      ? toCentavos(shift.overtimeHours * shift.appliedOvertimeRate)
+      : 0;
+
+    totals.basicPayCentavos += basicPayCentavos;
+    totals.nightDifferentialCentavos += nightDifferentialCentavos;
+    totals.overtimePayCentavos += overtimePayCentavos;
+    if (shift.shiftType === "night" && hasOvertime) totals.hasNightOvertime = true;
+    totals.otherEarningsCentavos += amountCentavos - basicPayCentavos -
+      nightDifferentialCentavos - overtimePayCentavos;
+  }
+
+  return {
+    basicPay: fromCentavos(totals.basicPayCentavos),
+    overtimePay: fromCentavos(totals.overtimePayCentavos),
+    nightDifferential: fromCentavos(totals.nightDifferentialCentavos),
+    nightDifferentialOvertime: totals.hasNightOvertime ? null : 0,
+    otherEarnings: fromCentavos(totals.otherEarningsCentavos),
+    expected: fromCentavos(totals.totalCentavos),
+  };
+}
+
 export function calculatePayoutEstimate(shifts, payrollPeriods = []) {
   let unpaidCentavos = shifts.reduce((total, shift) =>
     total + (!shift.paid && Number.isFinite(shift.amount) ? toCentavos(shift.amount) : 0), 0);

@@ -1,13 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, CircleDollarSign, Plus, Trash2, Undo2 } from "lucide-react";
 import { usePayrollPeriods } from "@/lib/hooks/usePayrollPeriods";
+import { usePreferences } from "@/lib/hooks/usePreferences";
 import { formatMoney, formatShiftDate } from "@/lib/dashboard-data";
 import { roundMoney } from "@/lib/pace-calculations.mjs";
 import {
   getPayrollPeriodFinancials,
   getPayrollPeriodForShift,
+  getPaydaySuggestions,
   hasPayrollPayments,
   isValidPeriodDate,
 } from "@/lib/payroll-periods.mjs";
@@ -40,6 +42,7 @@ function isValidAmount(value, allowZero = false) {
 
 export default function PayrollPeriods() {
   const confirm = useConfirmDialog();
+  const { nextPayday } = usePreferences();
   const {
     payrollPeriods,
     shifts,
@@ -50,6 +53,7 @@ export default function PayrollPeriods() {
     addShiftToPayrollPeriod,
     removeShiftFromPayrollPeriod,
     addPayrollPayment,
+    updatePayrollPayment,
     undoPayrollPayment,
   } = usePayrollPeriods();
   const [periodDraft, setPeriodDraft] = useState(EMPTY_PERIOD_DRAFT);
@@ -58,6 +62,7 @@ export default function PayrollPeriods() {
   const [selectedShifts, setSelectedShifts] = useState({});
   const [paymentDraft, setPaymentDraft] = useState(null);
   const [message, setMessage] = useState("");
+  const [suggestedPaydays, setSuggestedPaydays] = useState([]);
   const loading = storageStatus === "loading";
 
   const assignedShiftIds = useMemo(
@@ -157,6 +162,20 @@ export default function PayrollPeriods() {
     setMessage("");
   }
 
+  function beginEditPayment(period, payment) {
+    setPaymentDraft({
+      periodId: period.id,
+      editingPaymentId: payment.id,
+      date: payment.date,
+      amount: payment.amount.toFixed(2),
+      deductions: payment.deductions.map((deduction) => ({
+        label: deduction.label,
+        amount: deduction.amount.toFixed(2),
+      })),
+    });
+    setMessage("");
+  }
+
   async function submitPayment(event, period) {
     event.preventDefault();
     if (!paymentDraft || paymentDraft.periodId !== period.id) return;
@@ -186,17 +205,22 @@ export default function PayrollPeriods() {
     }
 
     const payment = {
-      id: createId("payment"),
+      id: paymentDraft.editingPaymentId ?? createId("payment"),
       date: paymentDraft.date,
       amount: roundMoney(Number(paymentDraft.amount)),
       deductions,
     };
-    if (!await addPayrollPayment(period.id, payment)) {
-      setMessage("Payment was not saved. Check the details and browser storage, then try again.");
+    const saved = paymentDraft.editingPaymentId
+      ? await updatePayrollPayment(period.id, payment)
+      : await addPayrollPayment(period.id, payment);
+    if (!saved) {
+      setMessage("Payment was not saved. Check the details and browser storage; existing payment records were left unchanged.");
       return;
     }
     setPaymentDraft(null);
-    setMessage("Payment recorded. It was not added to Pondo or savings.");
+    setMessage(paymentDraft.editingPaymentId
+      ? "Payment updated. Period status and shift paid states were synchronized."
+      : "Payment recorded. It was not added to Pondo or savings.");
   }
 
   async function undoPayment(period, payment) {
@@ -241,6 +265,13 @@ export default function PayrollPeriods() {
           <PaceDate id="pay-period-start" label="Start date" value={periodDraft.startDate} required onChange={(value) => setPeriodDraft((current) => ({ ...current, startDate: value }))} />
           <PaceDate id="pay-period-end" label="End date" value={periodDraft.endDate} required onChange={(value) => setPeriodDraft((current) => ({ ...current, endDate: value }))} />
           <PaceDate id="pay-period-payday" label="Payday" value={periodDraft.payday} required onChange={(value) => setPeriodDraft((current) => ({ ...current, payday: value }))} />
+          {nextPayday && <div className="sm:col-span-2">
+            <button type="button" onClick={() => setSuggestedPaydays(getPaydaySuggestions(nextPayday, new Date(), 3))} className="min-h-9 rounded-full border border-line bg-surface px-3 text-xs font-bold text-purple-deep hover:bg-tint">Suggest dates from 14-day cycle</button>
+            {suggestedPaydays.length > 0 && <p className="mt-2 text-xs leading-5 text-muted">Choose a suggested payday; period start and end dates remain manual. No cutoff dates are inferred.</p>}
+            <div className="mt-2 flex flex-wrap gap-2">
+              {suggestedPaydays.map((date) => <button key={date} type="button" onClick={() => setPeriodDraft((current) => ({ ...current, payday: date }))} aria-pressed={periodDraft.payday === date} className={`min-h-9 rounded-full border px-3 text-xs font-bold transition-colors ${periodDraft.payday === date ? "border-purple bg-selection text-purple-deep" : "border-line bg-surface text-purple-deep hover:bg-tint"}`}>{formatShiftDate(date)}</button>)}
+            </div>
+          </div>}
           <div className="flex items-end"><button type="submit" disabled={loading || storageStatus === "corrupt" || storageStatus === "unavailable"} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-accent px-5 text-sm font-bold text-white hover:bg-purple-deep disabled:cursor-not-allowed disabled:opacity-50"><Plus aria-hidden="true" size={17} />Create period</button></div>
         </form>
         {message && <p role="status" aria-live="polite" className="mt-4 rounded-control bg-tint px-4 py-3 text-sm leading-5 text-purple-deep">{message}</p>}
@@ -324,15 +355,18 @@ export default function PayrollPeriods() {
                     <div className="min-w-0 flex-1"><p className="break-words text-sm font-bold">{formatShiftDate(payment.date)} <span className="font-medium text-muted">· {formatMoney(payment.amount)} received</span></p>
                       {payment.deductions.length > 0 && <ul className="mt-1 space-y-1 text-xs text-muted">{payment.deductions.map((deduction) => <li key={deduction.id}>{deduction.label}: {formatMoney(deduction.amount)} deducted</li>)}</ul>}
                     </div>
-                    <button type="button" onClick={() => undoPayment(period, payment)} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-bold text-purple-deep transition-colors hover:bg-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple"><Undo2 aria-hidden="true" size={14} />Undo payment</button>
+                    <div className="flex shrink-0 flex-wrap gap-2">
+                      <button type="button" onClick={() => beginEditPayment(period, payment)} className="min-h-10 rounded-full border border-line bg-surface px-3 text-xs font-bold text-purple-deep transition-colors hover:bg-tint">Edit amount</button>
+                      <button type="button" onClick={() => undoPayment(period, payment)} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-bold text-purple-deep transition-colors hover:bg-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple"><Undo2 aria-hidden="true" size={14} />Undo</button>
+                    </div>
                   </li>)}
                 </ul> : <div className="mt-3 flex items-center gap-3 rounded-control border border-dashed border-line bg-paper px-4 py-3"><span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface text-muted"><CircleDollarSign size={17} /></span><p className="text-sm text-muted">No payments recorded.</p></div>}
                 {periodPaying && <form onSubmit={(event) => submitPayment(event, period)} className="mt-4 grid min-w-0 gap-4 rounded-control border border-line bg-paper p-4 sm:p-5">
-                  <h4 className="text-sm font-bold">{financials.status === "received" ? "Record additional payment" : "Mark as Received"}</h4>
+                  <h4 className="text-sm font-bold">{paymentDraft.editingPaymentId ? "Edit payment record" : financials.status === "received" ? "Record additional payment" : "Mark as Received"}</h4>
                   <PaceDate id={`payment-date-${period.id}`} label="Payment date" value={paymentDraft.date} required onChange={(value) => updatePaymentDraft("date", value)} />
                   <label htmlFor={`payment-amount-${period.id}`} className="grid min-w-0 gap-1.5 text-sm font-bold">Actual amount received
                     <input id={`payment-amount-${period.id}`} type="number" min="0.01" max="100000000" step="0.01" inputMode="decimal" value={paymentDraft.amount} onChange={(event) => updatePaymentDraft("amount", event.target.value)} className="min-h-11 min-w-0 rounded-control border border-line bg-surface px-3 font-normal" />
-                    <span className="text-xs font-normal text-muted">The current outstanding amount is prefilled; edit it to match the actual payment.</span>
+                    <span className="text-xs font-normal text-muted">{paymentDraft.editingPaymentId ? "Update the amount or date to match your payslip." : "The current outstanding amount is prefilled; edit it to match the actual payment."}</span>
                   </label>
                   <div className="grid min-w-0 gap-3">
                     <div className="flex items-center justify-between gap-2"><h4 className="text-sm font-bold">Deductions</h4><button type="button" onClick={() => updatePaymentDraft("deductions", [...paymentDraft.deductions, { label: "", amount: "" }])} className="min-h-9 rounded-full border border-line px-3 text-xs font-bold text-purple-deep">Add deduction</button></div>
@@ -343,7 +377,7 @@ export default function PayrollPeriods() {
                     </div>)}
                     <p className="text-xs leading-5 text-muted">Enter deductions manually. Pace does not calculate them.</p>
                   </div>
-                  <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><button type="button" onClick={() => setPaymentDraft(null)} className="min-h-10 rounded-full border border-line px-4 text-sm font-bold">Cancel</button><button type="submit" className="min-h-10 rounded-full bg-accent px-4 text-sm font-bold text-white">Save payment</button></div>
+                  <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><button type="button" onClick={() => setPaymentDraft(null)} className="min-h-10 rounded-full border border-line px-4 text-sm font-bold">Cancel</button><button type="submit" className="min-h-10 rounded-full bg-accent px-4 text-sm font-bold text-white">{paymentDraft.editingPaymentId ? "Save payment changes" : "Save payment"}</button></div>
                 </form>}
               </section>
             </Card>

@@ -14,6 +14,7 @@ export function usePayrollPeriods() {
     addShiftToPayrollPeriod: pace.addShiftToPayrollPeriod,
     removeShiftFromPayrollPeriod: pace.removeShiftFromPayrollPeriod,
     addPayrollPayment: pace.addPayrollPayment,
+    updatePayrollPayment: pace.updatePayrollPayment,
     undoPayrollPayment: pace.undoPayrollPayment,
   };
 }

@@ -5,6 +5,26 @@ export function isValidPeriodDate(value) {
   return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
 }
 
+export function getPaydaySuggestions(anchorDate, today = new Date(), count = 3) {
+  if (!isValidPeriodDate(anchorDate) || !Number.isInteger(count) || count < 1 || count > 12 ||
+    !(today instanceof Date) || Number.isNaN(today.getTime())) return [];
+
+  const [anchorYear, anchorMonth, anchorDay] = anchorDate.split("-").map(Number);
+  const anchor = Date.UTC(anchorYear, anchorMonth - 1, anchorDay);
+  const reference = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const elapsedDays = Math.floor((reference - anchor) / 86_400_000);
+  const cycleOffset = elapsedDays > 0 ? Math.ceil(elapsedDays / 14) : 0;
+  const firstPayday = anchor + cycleOffset * 14 * 86_400_000;
+
+  return Array.from({ length: count }, (_, index) => {
+    const date = new Date(firstPayday + index * 14 * 86_400_000);
+    const year = date.getUTCFullYear();
+    const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(date.getUTCDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  });
+}
+
 export function toCentavos(amount) {
   if (!Number.isFinite(amount)) return 0;
   const centavos = amount * 100;
@@ -34,6 +54,7 @@ export function getPayrollPeriodFinancials(period, shifts) {
   const deductionsCentavos = period.payments.reduce((total, payment) =>
     total + payment.deductions.reduce((sum, deduction) => sum + toCentavos(deduction.amount), 0), 0);
   const outstandingCentavos = expectedCentavos - receivedCentavos - deductionsCentavos;
+  const differenceCentavos = receivedCentavos - expectedCentavos;
   const status = period.payments.length === 0
     ? "not-received"
     : outstandingCentavos > 0
@@ -45,11 +66,13 @@ export function getPayrollPeriodFinancials(period, shifts) {
     deductionsCentavos,
     outstandingCentavos,
     overpaymentCentavos: Math.max(0, -outstandingCentavos),
+    differenceCentavos,
     expected: fromCentavos(expectedCentavos),
     received: fromCentavos(receivedCentavos),
     deductions: fromCentavos(deductionsCentavos),
     outstanding: fromCentavos(outstandingCentavos),
     overpayment: fromCentavos(Math.max(0, -outstandingCentavos)),
+    difference: fromCentavos(differenceCentavos),
     status,
   };
 }

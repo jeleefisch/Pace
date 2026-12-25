@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useReducer } from "react";
+import { createContext, useContext, useEffect, useMemo, useReducer, useState } from "react";
 import { paceRepository } from "@/lib/pace-repository";
 import { initialPaceState, paceReducer } from "@/lib/pace-reducer.mjs";
 import { playPaceSound } from "@/lib/pace-effects";
@@ -63,6 +63,7 @@ export function PaceDataProvider({ children }) {
         "shifts/delete",
         "payroll-periods/delete",
         "payroll-periods/payment-delete",
+        "payroll-periods/payment-update",
         "pondo/delete",
         "savings-goals/delete",
         "savings-transactions/delete",
@@ -193,6 +194,9 @@ export function PaceDataProvider({ children }) {
       },
       async addPayrollPayment(periodId, payment) {
         return persist({ type: "payroll-periods/payment-add", periodId, payment });
+      },
+      async updatePayrollPayment(periodId, payment) {
+        return persist({ type: "payroll-periods/payment-update", periodId, payment });
       },
       async undoPayrollPayment(periodId, paymentId) {
         return persist({ type: "payroll-periods/payment-delete", periodId, paymentId });
