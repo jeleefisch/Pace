@@ -10,6 +10,7 @@ export function usePondo() {
     storageStatus: pace.storageStatus,
     upsertPondoTransaction: pace.upsertPondoTransaction,
     deletePondoTransaction: pace.deletePondoTransaction,
+    restorePondoTransaction: pace.restorePondoTransaction,
     playSound: pace.playSound,
   };
 }

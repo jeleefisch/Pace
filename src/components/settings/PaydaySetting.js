@@ -5,6 +5,7 @@ import { useState } from "react";
 import { usePreferences } from "@/lib/hooks/usePreferences";
 import { formatMoney, formatShiftDate, getDeviceDateKey } from "@/lib/dashboard-data";
 import { addPayRateHistoryEntry } from "@/lib/pay-rate-history.mjs";
+import { savePayRateEntryAfterConfirmation } from "@/lib/pay-rate-change.mjs";
 import { previewShiftRecalculation } from "@/lib/shift-recalculation.mjs";
 import { readRawPaceData } from "@/lib/pace-storage";
 import { downloadText } from "@/lib/download-text";
@@ -47,7 +48,9 @@ function PayRateHistorySettings({
       setMessage("Enter a valid effective date and positive rates with no more than two decimal places.");
       return;
     }
-    if (!await saveEntry(entry)) {
+    const result = await savePayRateEntryAfterConfirmation(entry, { confirm, saveEntry });
+    if (result.cancelled) return;
+    if (!result.saved) {
       setMessage("Rate history could not be saved. Existing rates and saved shifts were left unchanged.");
       return;
     }

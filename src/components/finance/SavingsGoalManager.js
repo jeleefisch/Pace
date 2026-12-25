@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Pencil, PiggyBank, Plus, Smartphone, Trash2 } from "lucide-react";
 import { useSavingsGoals } from "@/lib/hooks/useSavingsGoals";
 import { formatMoney, formatShiftDate } from "@/lib/dashboard-data";
@@ -93,6 +93,10 @@ export default function SavingsGoalManager({ iphoneOnly = false }) {
   const [transactionDetails, setTransactionDetails] = useState(null);
   const [transferSourceId, setTransferSourceId] = useState(null);
   const [message, setMessage] = useState("");
+  const [deletedGoals, setDeletedGoals] = useState([]);
+  const [undoingGoalToken, setUndoingGoalToken] = useState(null);
+  const nextUndoToken = useRef(0);
+  const undoInProgress = useRef(false);
   const scopedGoals = iphoneOnly ? savingsGoals.filter((goal) => goal.kind === "iphone") : savingsGoals;
   const activeGoals = scopedGoals.filter((goal) => !goal.archived);
   const archivedGoals = scopedGoals.filter((goal) => goal.archived);
@@ -102,6 +106,13 @@ export default function SavingsGoalManager({ iphoneOnly = false }) {
   const totals = calculateSavingsTotals(activeGoals);
   const goalTotal = totals.saved;
   const targetTotal = totals.target;
+
+  useEffect(() => {
+    const timers = deletedGoals.map((item) => window.setTimeout(() => {
+      setDeletedGoals((current) => current.filter((entry) => entry.token !== item.token));
+    }, Math.max(0, item.expiresAt - Date.now())));
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [deletedGoals]);
 
   async function saveGoal(goal) {
     const previous = savingsGoals.find((item) => item.id === goal.id);
@@ -148,7 +159,27 @@ export default function SavingsGoalManager({ iphoneOnly = false }) {
       setMessage("This goal could not be archived or safety-snapshotted. Its history and balance have been left unchanged.");
       return;
     }
-    setMessage(`${goal.name} was archived. Its history remains available below.`);
+    setMessage("");
+    setDeletedGoals((current) => [...current, {
+      token: ++nextUndoToken.current,
+      id: goal.id,
+      name: goal.name,
+      expiresAt: Date.now() + 8000,
+      error: "",
+      restored: false,
+    }]);
+  }
+
+  async function undoGoalDelete(deleted) {
+    if (undoInProgress.current || deleted.restored) return;
+    undoInProgress.current = true;
+    setUndoingGoalToken(deleted.token);
+    const restored = await restoreSavingsGoal(deleted.id);
+    undoInProgress.current = false;
+    setUndoingGoalToken(null);
+    setDeletedGoals((current) => restored
+      ? current.map((item) => item.token === deleted.token ? { ...item, restored: true, error: "" } : item)
+      : current.map((item) => item.token === deleted.token ? { ...item, error: "Could not restore safely. The original goal remains in this Undo notice." } : item));
   }
 
   async function restoreGoal(goal) {
@@ -205,6 +236,7 @@ export default function SavingsGoalManager({ iphoneOnly = false }) {
     <p className="text-sm leading-6 text-muted">Savings stay separate from Pondo and payroll payments. Pace never moves money between them automatically.</p>
 
     {message && <p role="alert" className="rounded-control bg-amber-50 px-4 py-3 text-sm text-amber-950">{message}</p>}
+    {deletedGoals.length > 0 && <div aria-live="polite" className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2">{deletedGoals.map((deleted) => <div key={deleted.token} role={deleted.error ? "alert" : "status"} className="flex items-center gap-4 rounded-control border border-line bg-surface px-4 py-3 text-sm font-semibold text-ink shadow-panel"><span>{deleted.error || (deleted.restored ? `${deleted.name} restored` : `${deleted.name} archived`)}</span>{!deleted.restored && <button type="button" disabled={undoingGoalToken === deleted.token} onClick={() => undoGoalDelete(deleted)} className="min-h-9 rounded-full border border-line px-4 font-bold text-purple-deep hover:bg-tint disabled:opacity-60">{undoingGoalToken === deleted.token ? "Restoring…" : "Undo"}</button>}</div>)}</div>}
     {activeGoals.length ? <div className="grid items-start gap-4 xl:grid-cols-2">{activeGoals.map((goal) => <GoalCard key={goal.id} goal={goal} goalNames={goalNames} archived={false} canTransfer={activeGoals.length > 1} onEdit={(item) => { setEditingGoal(item); setGoalDialogOpen(true); }} onArchive={confirmDeleteGoal} onAddTransaction={(item, type) => setTransactionDetails({ goalId: item.id, type, transaction: null })} onEditTransaction={(item, transaction) => setTransactionDetails({ goalId: item.id, type: transaction.type, transaction })} onDeleteTransaction={confirmDeleteTransaction} onTransfer={(item) => setTransferSourceId(item.id)} onUndoTransfer={confirmUndoTransfer} />)}</div> : <EmptyStatePanel icon={iphoneOnly ? Smartphone : PiggyBank} title={iphoneOnly ? "Your iPhone goal starts here." : "Give your savings a first goal."} description={iphoneOnly ? (archivedGoals.length ? "Restore your archived iPhone goal below to continue its history." : "Set a model name and target price, then track contributions toward it.") : "Create a goal to track contributions, withdrawals, and progress. Your iPhone goal will count here once."} action={iphoneOnly && !archivedGoals.length ? <button type="button" disabled={storageStatus === "loading"} onClick={() => { setEditingGoal(null); setGoalDialogOpen(true); }} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-5 text-sm font-bold text-white shadow-sm transition-[background-color,box-shadow,scale] duration-200 ease-pace hover:bg-purple-deep hover:shadow-md active:scale-[.97] disabled:opacity-60"><Plus aria-hidden="true" size={16} />Set up iPhone goal</button> : undefined} />}
     {archivedGoals.length > 0 && <section aria-labelledby="archived-goals-heading" className="space-y-3"><h2 id="archived-goals-heading" className="font-display text-2xl font-medium">Archived goal history</h2><div className="grid items-start gap-4 xl:grid-cols-2">{archivedGoals.map((goal) => <GoalCard key={goal.id} goal={goal} goalNames={goalNames} archived onRestore={restoreGoal} onUndoTransfer={confirmUndoTransfer} />)}</div></section>}
 

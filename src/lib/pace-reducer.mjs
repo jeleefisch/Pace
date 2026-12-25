@@ -399,6 +399,12 @@ export function paceReducer(state, action) {
       const pondoTransactions = state.pondoTransactions.filter((item) => item.id !== action.id);
       return validatePondoTransactions(pondoTransactions) ? { ...state, pondoTransactions } : state;
     }
+    case "pondo/restore": {
+      const item = action.item;
+      if (!item || typeof item.id !== "string" || state.pondoTransactions.some((entry) => entry.id === item.id)) return state;
+      const pondoTransactions = [...state.pondoTransactions, item];
+      return validatePondoTransactions(pondoTransactions) ? { ...state, pondoTransactions } : state;
+    }
     case "savings-goals/save": {
       if (!isValidGoal(action.goal)) return state;
       const current = state.savingsGoals.find((item) => item.id === action.goal.id);

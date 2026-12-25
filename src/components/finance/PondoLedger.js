@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Download, Pencil, Plus, Trash2, Wallet } from "lucide-react";
 import { usePondo } from "@/lib/hooks/usePondo";
 import { formatMoney, formatShiftDate } from "@/lib/dashboard-data";
@@ -16,15 +16,26 @@ const entryLabels = [{ value: "in", label: "Money in" }, { value: "out", label: 
 
 export default function PondoLedger() {
   const confirm = useConfirmDialog();
-  const { pondoTransactions, pondoBalance, upsertPondoTransaction, deletePondoTransaction, storageStatus, playSound } = usePondo();
+  const { pondoTransactions, pondoBalance, upsertPondoTransaction, deletePondoTransaction, restorePondoTransaction, storageStatus, playSound } = usePondo();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [message, setMessage] = useState("");
   const [exportMessage, setExportMessage] = useState("");
   const [exportBusy, setExportBusy] = useState(false);
+  const [deletedEntries, setDeletedEntries] = useState([]);
+  const [undoingId, setUndoingId] = useState(null);
+  const nextUndoToken = useRef(0);
+  const undoInProgress = useRef(false);
 
   const totals = useMemo(() => calculatePondoTotals(pondoTransactions), [pondoTransactions]);
   const history = useMemo(() => getPondoHistory(pondoTransactions), [pondoTransactions]);
+
+  useEffect(() => {
+    const timers = deletedEntries.map((item) => window.setTimeout(() => {
+      setDeletedEntries((current) => current.filter((entry) => entry.token !== item.token));
+    }, Math.max(0, item.expiresAt - Date.now())));
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [deletedEntries]);
 
   async function exportCsv() {
     setExportBusy(true);
@@ -50,13 +61,37 @@ export default function PondoLedger() {
   }
 
   async function confirmDelete(entry) {
+    const original = pondoTransactions.find((item) => item.id === entry.id);
+    if (!original) return;
     if (!await confirm({
       title: "Delete Pondo entry?",
       message: `Delete this ${entry.type === "in" ? "money-in" : "money-out"} entry from ${formatShiftDate(entry.date)}?`,
       confirmLabel: "Delete entry",
     })) return;
-    if (!await deletePondoTransaction(entry.id)) setMessage("This entry could not be deleted or safety-snapshotted. It may also be blocked if deletion would make the Pondo balance negative in its history.");
-    else setMessage("");
+    if (!await deletePondoTransaction(entry.id)) {
+      setMessage("This entry could not be deleted or safety-snapshotted. It may also be blocked if deletion would make the Pondo balance negative in its history.");
+      return;
+    }
+    setMessage("");
+    setDeletedEntries((current) => [...current, {
+      token: ++nextUndoToken.current,
+      item: original,
+      expiresAt: Date.now() + 8000,
+      error: "",
+      restored: false,
+    }]);
+  }
+
+  async function undoDelete(deleted) {
+    if (undoInProgress.current || deleted.restored) return;
+    undoInProgress.current = true;
+    setUndoingId(deleted.token);
+    const restored = await restorePondoTransaction(deleted.item);
+    undoInProgress.current = false;
+    setUndoingId(null);
+    setDeletedEntries((current) => restored
+      ? current.map((entry) => entry.token === deleted.token ? { ...entry, restored: true, error: "" } : entry)
+      : current.map((entry) => entry.token === deleted.token ? { ...entry, error: "Could not restore safely. The original record remains in this Undo notice." } : entry));
   }
 
   return (
@@ -76,6 +111,7 @@ export default function PondoLedger() {
       </section>
       <p role="note" className="text-xs leading-5 text-muted">Pondo descriptions use saved notes. Categories are not currently stored in Pace and are not included.</p>
       {exportMessage && <p role="status" aria-live="polite" className="rounded-control border border-line bg-tint/55 px-4 py-3 text-sm text-purple-deep">{exportMessage}</p>}
+      {deletedEntries.length > 0 && <div aria-live="polite" className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2">{deletedEntries.map((deleted) => <div key={deleted.token} role={deleted.error ? "alert" : "status"} className="flex items-center gap-4 rounded-control border border-line bg-surface px-4 py-3 text-sm font-semibold text-ink shadow-panel"><span>{deleted.error || (deleted.restored ? "Pondo entry restored" : "Pondo entry deleted")}</span>{!deleted.restored && <button type="button" disabled={undoingId === deleted.token} onClick={() => undoDelete(deleted)} className="min-h-9 rounded-full border border-line px-4 font-bold text-purple-deep hover:bg-tint disabled:opacity-60">{undoingId === deleted.token ? "Restoring…" : "Undo"}</button>}</div>)}</div>}
 
       <section aria-labelledby="pondo-history-heading" className="overflow-hidden rounded-panel border border-line bg-surface shadow-panel">
         <div className="border-b border-line px-5 py-5 sm:px-6"><h2 id="pondo-history-heading" className="font-display text-2xl font-medium tracking-tight">Transaction history</h2><p className="mt-1 text-sm leading-6 text-muted">Each entry shows the running fund balance after it was recorded.</p></div>

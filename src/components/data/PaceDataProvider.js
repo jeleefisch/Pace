@@ -220,6 +220,9 @@ export function PaceDataProvider({ children }) {
         if (!state.pondoTransactions.some((item) => item.id === id)) return true;
         return persist({ type: "pondo/delete", id });
       },
+      async restorePondoTransaction(item) {
+        return persist({ type: "pondo/restore", item });
+      },
       savingsGoals: state.savingsGoals,
       iphoneFinancingPlan: state.iphoneFinancingPlan,
       async saveIPhoneFinancingPlan(plan) {
