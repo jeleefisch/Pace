@@ -12,7 +12,7 @@ import {
   getNextPayday,
   roundMoney,
 } from "../src/lib/pace-calculations.mjs";
-import { deriveDashboardData, getPaydayDisagreement } from "../src/lib/dashboard-data.js";
+import { deriveDashboardData, deriveWeeklyEarnings, getPaydayDisagreement } from "../src/lib/dashboard-data.js";
 import { initialPaceState, paceReducer } from "../src/lib/pace-reducer.mjs";
 import {
   DEFAULT_PACE_DATA,
@@ -185,6 +185,21 @@ test("dashboard monthly earnings and shift count follow current-month dates acro
   assert.equal(dashboard.chart.dailyAmounts.length, 31);
   assert.equal(dashboard.chart.dailyAmounts[30], 645);
   assert.equal(dashboard.chart.cumulativeEarnings.at(-1), 1245);
+});
+
+test("weekly earnings use Monday-Sunday cutoffs, keep the current week first, and retain older weeks", () => {
+  const weeks = deriveWeeklyEarnings([
+    makeShift({ id: "sunday", date: "2026-03-08", amount: 600 }),
+    makeShift({ id: "monday", date: "2026-03-09", amount: 645 }),
+    makeShift({ id: "sunday-current", date: "2026-03-15", amount: 690 }),
+  ], new Date(2026, 2, 18, 12));
+
+  assert.deepEqual(weeks.map((week) => [week.startDate, week.endDate, week.total]), [
+    ["2026-03-16", "2026-03-22", 0],
+    ["2026-03-09", "2026-03-15", 1335],
+    ["2026-03-02", "2026-03-08", 600],
+  ]);
+  assert.equal(weeks[0].isCurrent, true);
 });
 
 test("dashboard received salary uses payment dates and keeps legacy paid shifts separate", () => {

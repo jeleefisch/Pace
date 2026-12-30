@@ -92,6 +92,7 @@ export function deriveDashboardData(shifts, today, payrollPeriods = [], nextPayd
     legacyPaidShiftSalary: sumShiftEarnings(legacyPaidShifts),
     totalShiftCount: monthShifts.length,
     weeklyShiftCount,
+    weeklyEarnings: deriveWeeklyEarnings(shifts, today),
     hasPaydayDisagreement: getPaydayDisagreement(payrollPeriods, today, nextPayday),
     chart: {
       dailyAmounts,
@@ -104,6 +105,50 @@ export function deriveDashboardData(shifts, today, payrollPeriods = [], nextPayd
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 3),
   };
+}
+
+function getMonday(date) {
+  const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  return monday;
+}
+
+/**
+ * Groups all recorded shifts into local Monday-Sunday cut-off periods.
+ * The current period is always included so the dashboard can show it before
+ * any shifts have been logged, while older periods remain available below it.
+ */
+export function deriveWeeklyEarnings(shifts, today) {
+  const currentStart = getMonday(today);
+  const periods = new Map();
+
+  for (const shift of shifts) {
+    if (typeof shift.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(shift.date)) continue;
+    const shiftDate = parseLocalDate(shift.date);
+    if (Number.isNaN(shiftDate.getTime())) continue;
+    const start = getMonday(shiftDate);
+    const key = dateKey(start);
+    const existing = periods.get(key) ?? { start, total: 0, shiftCount: 0 };
+    existing.total = roundMoney(existing.total + (Number.isFinite(shift.amount) ? shift.amount : 0));
+    existing.shiftCount += 1;
+    periods.set(key, existing);
+  }
+
+  const currentKey = dateKey(currentStart);
+  if (!periods.has(currentKey)) periods.set(currentKey, { start: currentStart, total: 0, shiftCount: 0 });
+
+  return [...periods.values()]
+    .map(({ start, total, shiftCount }) => {
+      const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6, 12);
+      return {
+        startDate: dateKey(start),
+        endDate: dateKey(end),
+        total,
+        shiftCount,
+        isCurrent: dateKey(start) === currentKey,
+      };
+    })
+    .sort((left, right) => right.startDate.localeCompare(left.startDate));
 }
 
 export { getNextPayday };

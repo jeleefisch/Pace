@@ -26,7 +26,7 @@ function isValidMoneyInput(value) {
     Math.abs(amount * 100 - Math.round(amount * 100)) < 0.00001;
 }
 
-export default function PaydaySummary({ today }) {
+export default function PaydaySummary({ today, weeklyEarnings = [] }) {
   const {
     nextPayday,
     payrollPeriods,
@@ -146,6 +146,27 @@ export default function PaydaySummary({ today }) {
           </dl>
         </details>
       </> : <p className="mt-4 rounded-control border border-line bg-surface/80 px-4 py-3 text-sm leading-6 text-muted">{nextPayday ? "No pay period is linked to this payday yet. Add a period with dates you confirm; Pace will not infer cutoff dates." : "Set your payday in Settings, then create a pay period with the dates you confirm."}</p>}
+
+      <section aria-labelledby="weekly-cutoff-title" className="mt-5 border-t border-line pt-5">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h3 id="weekly-cutoff-title" className="text-sm font-extrabold text-purple-deep">Weekly cut-off earnings</h3>
+            <p className="mt-1 text-sm text-muted">Monday–Sunday periods, with the current week first.</p>
+          </div>
+          <span className="text-xs font-bold uppercase tracking-wide text-muted">{weeklyEarnings.length} {weeklyEarnings.length === 1 ? "week" : "weeks"}</span>
+        </div>
+        <div className="mt-3 divide-y divide-line overflow-hidden rounded-control border border-line bg-surface/80">
+          {weeklyEarnings.map((week) => (
+            <div key={week.startDate} className={`flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 ${week.isCurrent ? "bg-tint/70" : ""}`}>
+              <div className="min-w-0">
+                <p className="text-sm font-bold">{formatShiftDate(week.startDate)} – {formatShiftDate(week.endDate)}{week.isCurrent && <span className="ml-2 text-xs font-extrabold uppercase tracking-wide text-purple">Current</span>}</p>
+                <p className="mt-0.5 text-xs text-muted">{week.shiftCount} {week.shiftCount === 1 ? "shift" : "shifts"}</p>
+              </div>
+              <p className="font-display text-xl font-medium tabular-nums">{formatMoney(week.total)}</p>
+            </div>
+          ))}
+        </div>
+      </section>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {period && financials?.status !== "received" && <button type="button" onClick={openPaymentForm} disabled={!canSave} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-accent px-4 text-sm font-bold text-white hover:bg-purple-deep disabled:cursor-not-allowed disabled:opacity-50"><CalendarDays aria-hidden="true" size={16} />{financials?.status === "partly-received" ? "Record another payment" : "Mark as Received"}</button>}
