@@ -114,16 +114,20 @@ function getMonday(date) {
 }
 
 /**
- * Groups all recorded shifts into local Monday-Sunday cut-off periods.
- * The current period is always included so the dashboard can show it before
- * any shifts have been logged, while older periods remain available below it.
+ * Groups current-calendar-month shifts into local Monday-Sunday cut-off
+ * periods. A period's label may span into an adjacent month, but its total is
+ * always limited to shifts dated within the current month.
  */
 export function deriveWeeklyEarnings(shifts, today) {
-  const currentStart = getMonday(today);
+  const monthPrefix = dateKey(today).slice(0, 7);
   const periods = new Map();
 
   for (const shift of shifts) {
-    if (typeof shift.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(shift.date)) continue;
+    if (
+      typeof shift.date !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(shift.date) ||
+      !shift.date.startsWith(monthPrefix)
+    ) continue;
     const shiftDate = parseLocalDate(shift.date);
     if (Number.isNaN(shiftDate.getTime())) continue;
     const start = getMonday(shiftDate);
@@ -134,9 +138,6 @@ export function deriveWeeklyEarnings(shifts, today) {
     periods.set(key, existing);
   }
 
-  const currentKey = dateKey(currentStart);
-  if (!periods.has(currentKey)) periods.set(currentKey, { start: currentStart, total: 0, shiftCount: 0 });
-
   return [...periods.values()]
     .map(({ start, total, shiftCount }) => {
       const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6, 12);
@@ -145,7 +146,7 @@ export function deriveWeeklyEarnings(shifts, today) {
         endDate: dateKey(end),
         total,
         shiftCount,
-        isCurrent: dateKey(start) === currentKey,
+        isCurrent: dateKey(start) === dateKey(getMonday(today)),
       };
     })
     .sort((left, right) => right.startDate.localeCompare(left.startDate));

@@ -187,19 +187,37 @@ test("dashboard monthly earnings and shift count follow current-month dates acro
   assert.equal(dashboard.chart.cumulativeEarnings.at(-1), 1245);
 });
 
-test("weekly earnings use Monday-Sunday cutoffs, keep the current week first, and retain older weeks", () => {
+test("weekly earnings are limited to current-month shifts while retaining Monday-Sunday labels", () => {
   const weeks = deriveWeeklyEarnings([
     makeShift({ id: "sunday", date: "2026-03-08", amount: 600 }),
     makeShift({ id: "monday", date: "2026-03-09", amount: 645 }),
     makeShift({ id: "sunday-current", date: "2026-03-15", amount: 690 }),
+    makeShift({ id: "next-month", date: "2026-04-01", amount: 900 }),
   ], new Date(2026, 2, 18, 12));
 
   assert.deepEqual(weeks.map((week) => [week.startDate, week.endDate, week.total]), [
-    ["2026-03-16", "2026-03-22", 0],
     ["2026-03-09", "2026-03-15", 1335],
     ["2026-03-02", "2026-03-08", 600],
   ]);
-  assert.equal(weeks[0].isCurrent, true);
+  assert.equal(weeks[0].isCurrent, false);
+});
+
+test("weekly earnings crossing a month boundary include only the selected month's shifts", () => {
+  const shifts = [
+    makeShift({ id: "march-end", date: "2026-03-30", amount: 600 }),
+    makeShift({ id: "april-start", date: "2026-04-01", amount: 645 }),
+    makeShift({ id: "april-weekend", date: "2026-04-05", amount: 690 }),
+  ];
+
+  const aprilWeeks = deriveWeeklyEarnings(shifts, new Date(2026, 3, 15, 12));
+  assert.deepEqual(aprilWeeks.map((week) => [week.startDate, week.endDate, week.total]), [
+    ["2026-03-30", "2026-04-05", 1335],
+  ]);
+
+  const marchWeeks = deriveWeeklyEarnings(shifts, new Date(2026, 2, 31, 12));
+  assert.deepEqual(marchWeeks.map((week) => [week.startDate, week.endDate, week.total]), [
+    ["2026-03-30", "2026-04-05", 600],
+  ]);
 });
 
 test("dashboard received salary uses payment dates and keeps legacy paid shifts separate", () => {
