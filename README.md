@@ -4,7 +4,9 @@ Pace is a personal, local-first payroll and budgeting tracker. It keeps payroll 
 
 ## Main features
 
-- Dashboard with payday status, quick shift actions, and recent shifts.
+- Dashboard with monthly earnings, unpaid shifts, payday status, and quick shift actions.
+- Weekly cut-off earnings grouped Monday through Sunday; the Payday Summary shows only
+  weeks with shifts from the current calendar month and totals only those month's shifts.
 - Work Log with saved shift payroll, filters, paid/unpaid controls, and CSV export.
 - Pay periods, actual payment records, and payroll-rate history.
 - Pondo transaction ledger, savings goals, and financial insights.
@@ -48,6 +50,8 @@ Avoid clearing site data or uninstalling the app before exporting a backup. Brow
 ## Capacitor Android
 
 The Capacitor app ID is `com.jelee.pace`, and `webDir` is `out`. After building the web app, sync the static export into the native project with `npx cap sync android`, then use the Android project/release workflow as appropriate. PWA service-worker registration is skipped inside the native Capacitor app; native sharing and file behavior use Capacitor integrations where supported. This repository's automated checks do not establish that a signed Android release or device behavior has been verified.
+
+The Android shell uses opaque, readable status and navigation bars with system-window insets enabled so app content does not overlap the system UI. The web UI uses responsive Material-inspired spacing and touch targets suitable for phone-sized screens.
 
 ## Known limitations
 
