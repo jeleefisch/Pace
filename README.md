@@ -12,11 +12,10 @@ Pace is a personal, local-first payroll and budgeting tracker. It keeps payroll 
 - Pondo transaction ledger, savings goals, and financial insights.
 - Backup export/import, automatic safety snapshots, and CSV exports.
 - Installable PWA support with an offline app shell in supported browsers.
-- Capacitor Android project integration.
 
 ## Technology
 
-Next.js 16 (App Router, static export), React 19, JavaScript, Tailwind CSS 4, and Capacitor 9. The application data is stored locally using browser storage; the service worker caches the static application shell and assets, not financial records.
+Next.js 16 (App Router, static export), React 19, JavaScript, and Tailwind CSS 4. The application data is stored locally using browser storage; the service worker caches the static application shell and assets, not financial records.
 
 ## Run locally
 
@@ -47,15 +46,3 @@ Pace stores records on the current browser/device. Use the in-app backup export 
 
 Avoid clearing site data or uninstalling the app before exporting a backup. Browser storage can be cleared by the user, browser settings, or operating-system storage management.
 
-## Capacitor Android
-
-The Capacitor app ID is `com.jelee.pace`, and `webDir` is `out`. After building the web app, sync the static export into the native project with `npx cap sync android`, then use the Android project/release workflow as appropriate. PWA service-worker registration is skipped inside the native Capacitor app; native sharing and file behavior use Capacitor integrations where supported. This repository's automated checks do not establish that a signed Android release or device behavior has been verified.
-
-The Android shell uses opaque, readable status and navigation bars with system-window insets enabled so app content does not overlap the system UI. The web UI uses responsive Material-inspired spacing and touch targets suitable for phone-sized screens.
-
-## Known limitations
-
-- There is no cloud sync, account, or server-side copy of records; data remains local unless the user exports it.
-- PWA install prompts, offline behavior, update timing, and storage retention differ between browsers and operating systems. iOS installation is a Safari Share-menu flow rather than the browser install prompt.
-- The offline page is a fallback when a route is not available from the cached app shell; it cannot make a never-loaded route or uncached asset available.
-- Automated tests and a successful static build do not replace manual browser, mobile, offline, or Capacitor-device checks.
