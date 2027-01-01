@@ -146,7 +146,7 @@ test("a failed storage write reports failure", () => {
   assert.equal(storage.writes, 1);
 });
 
-test("read applies injected v0-to-v7 migrations to a copy without writing", () => {
+test("read applies injected v0-to-v8 migrations to a copy without writing", () => {
   const versionZeroData = { ...validData, version: 0 };
   const storage = createStorage(JSON.stringify(versionZeroData));
   const migrations = {
@@ -157,6 +157,7 @@ test("read applies injected v0-to-v7 migrations to a copy without writing", () =
     4: (data) => ({ ...data, version: 5 }),
     5: (data) => ({ ...data, version: 6 }),
     6: (data) => ({ ...data, version: 7 }),
+    7: (data) => ({ ...data, version: 8, achievements: data.achievements ?? [] }),
   };
 
   assert.deepEqual(readPaceData({ storage, migrations }), { status: "ready", ...validData });

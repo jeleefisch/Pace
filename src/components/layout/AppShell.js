@@ -11,6 +11,7 @@ import Sidebar from "./Sidebar";
 import BottomNav from "./BottomNav";
 import { usePaceData } from "@/components/data/PaceDataProvider";
 import CelebrationBurst from "@/components/ui/CelebrationBurst";
+import AchievementToast from "@/components/ui/AchievementToast";
 
 const focusableSelector = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const mobileQuery = "(max-width: 1023px)";
@@ -201,5 +202,6 @@ export default function AppShell({ children }) {
       <Sidebar mobile onNavigate={closeDrawer} />
     </dialog>
     <CelebrationBurst event={celebrationEvent} onDone={clearCelebration} />
+    <AchievementToast event={celebrationEvent} onDismiss={clearCelebration} />
   </div>;
 }

@@ -11,6 +11,7 @@ import { createSafetySnapshot, parsePaceBackup, readLastSuccessfulBackup, record
 import { downloadText } from "@/lib/download-text";
 import { PAY_RATE_HISTORY_START_DATE } from "@/config/pay-rates";
 import { previewShiftRecalculation } from "@/lib/shift-recalculation.mjs";
+import { syncAchievements } from "@/lib/achievement-engine.mjs";
 
 const PaceDataContext = createContext(null);
 const unavailableStatuses = ["corrupt", "unavailable", "loading"];
@@ -27,6 +28,7 @@ function getPersistentData(state) {
     thirteenthMonthPriorPay: state.thirteenthMonthPriorPay,
     thirteenthMonthPriorPayYear: state.thirteenthMonthPriorPayYear,
     thirteenthMonthPriorPayByYear: state.thirteenthMonthPriorPayByYear,
+    achievements: state.achievements,
     preferences: state.preferences,
   };
 }
@@ -37,7 +39,7 @@ export function PaceDataProvider({ children }) {
 
   useEffect(() => {
     let active = true;
-    paceRepository.load().then((result) => {
+    paceRepository.load().then(async (result) => {
       if (!active) return;
       if (!result.ok) {
         dispatch({ type: "load/complete", data: {}, status: result.status ?? "unavailable", reason: result.reason });
@@ -48,7 +50,12 @@ export function PaceDataProvider({ children }) {
       const data = saved.status === "ready"
         ? { ...saved, shifts: saved.shifts.filter((shift) => !shift.id.startsWith("sample-")) }
         : saved;
-      dispatch({ type: "load/complete", data, status: saved.status });
+      const synced = syncAchievements(data, Date.now(), "backfill");
+      const loadedData = { ...data, achievements: synced.achievements };
+      dispatch({ type: "load/complete", data: loadedData, status: saved.status });
+      if (saved.status === "ready" && JSON.stringify(data.achievements ?? []) !== JSON.stringify(synced.achievements)) {
+        await paceRepository.save(getPersistentData(loadedData));
+      }
     });
     return () => { active = false; };
   }, []);
@@ -58,6 +65,8 @@ export function PaceDataProvider({ children }) {
       if (unavailableStatuses.includes(state.storageStatus)) return false;
       const nextState = paceReducer(state, action);
       if (nextState === state) return false;
+      const synced = syncAchievements(nextState, Date.now(), "earned");
+      const nextWithAchievements = { ...nextState, achievements: synced.achievements };
 
       const destructiveActions = new Set([
         "shifts/delete",
@@ -73,13 +82,27 @@ export function PaceDataProvider({ children }) {
       ]);
       if (destructiveActions.has(action.type) && !createSafetySnapshot()) return false;
 
-      const result = await paceRepository.save(getPersistentData(nextState));
+      const result = await paceRepository.save(getPersistentData(nextWithAchievements));
       if (!result.ok) {
         dispatch({ type: "storage/status", status: "unavailable", reason: result.reason });
         return false;
       }
 
       dispatch(action);
+      dispatch({ type: "achievements/sync", achievements: synced.achievements });
+      if (synced.newlyUnlocked.length && state.preferences.celebrations &&
+        !(typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)) {
+        const [{ definition }] = synced.newlyUnlocked;
+        dispatch({
+          type: "celebration/set",
+          event: {
+            id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`,
+            kind: "achievement",
+            title: definition.title,
+            description: definition.description,
+          },
+        });
+      }
       dispatch({ type: "storage/status", status: "ready" });
       return true;
     }
@@ -97,6 +120,7 @@ export function PaceDataProvider({ children }) {
       },
       celebrate(kind) {
         if (!state.preferences.celebrations || (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)) return;
+        if (state.celebrationEvent?.kind === "achievement") return;
         dispatch({
           type: "celebration/set",
           event: { id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, kind },
@@ -122,10 +146,11 @@ export function PaceDataProvider({ children }) {
       async importPaceData(data) {
         const parsed = parsePaceBackup(data);
         if (!parsed.ok) return false;
-        const action = { type: "import/replace", data: parsed.data };
+      const importedData = { ...parsed.data, achievements: syncAchievements(parsed.data, Date.now(), "backfill").achievements };
+      const action = { type: "import/replace", data: importedData };
         if (paceReducer(state, action) === state) return false;
         if (!createSafetySnapshot()) return false;
-        const result = await paceRepository.importBackup(parsed.data);
+        const result = await paceRepository.importBackup(importedData);
         if (!result.ok) return false;
         dispatch(action);
         return true;
@@ -213,6 +238,7 @@ export function PaceDataProvider({ children }) {
       },
       pondoTransactions: state.pondoTransactions,
       pondoBalance: fromCentavos(getPondoBalanceCentavos(state.pondoTransactions)),
+      achievements: state.achievements,
       async upsertPondoTransaction(item) {
         return persist({ type: "pondo/upsert", item });
       },

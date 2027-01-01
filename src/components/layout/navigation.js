@@ -8,11 +8,12 @@ import {
   Settings,
   Smartphone,
   Wallet,
+  Trophy,
 } from "lucide-react";
 
 export const navigationItems = [
   { label: "Dashboard", href: "/", icon: ChartNoAxesCombined },
-  { label: "Insights", href: "/insights", icon: ChartNoAxesColumnIncreasing },
+  { label: "Insights", href: "/insights", icon: ChartNoAxesColumnIncreasing, children: [{ label: "Achievements", href: "/achievements", icon: Trophy }] },
   { label: "Work Log", href: "/work-log", icon: ClipboardList },
   {
     label: "Pondo",
@@ -37,6 +38,7 @@ export const routeItems = navigationItems.flatMap((item) => [item, ...(item.chil
 export const pageDescriptions = {
   "/": "Here's a little overview of your money and work.",
   "/insights": "Explore monthly and yearly earnings, plus savings goal estimates.",
+  "/achievements": "Recognize the work, earnings, and savings milestones you have reached.",
   "/work-log": "Keep track of your hours and the shifts you’ve completed.",
   "/payroll": "An overview of your Pondo balance and transaction history.",
   "/payroll-periods": "Track scheduled pay periods, payments, and outstanding amounts.",
