@@ -194,7 +194,7 @@ export default function AppShell({ children }) {
     <Sidebar />
     <div className="min-h-screen lg:pl-[14.5rem]">
       <PageHeader title={currentPage.label} description={description} onOpenNavigation={openDrawer} navigationExpanded={drawerOpen} navigationTriggerRef={trigger} />
-      <main className="mx-auto w-full max-w-[1410px] px-5 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:px-8 lg:pb-[calc(2.5rem+env(safe-area-inset-bottom))] xl:px-10 motion-safe:animate-pace-page">{children}</main>
+      <main className="mx-auto w-full max-w-[1410px] px-5 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-8 lg:pb-[calc(2.5rem+env(safe-area-inset-bottom))] xl:px-10 motion-safe:animate-pace-page">{children}</main>
     </div>
     <BottomNav />
     <dialog ref={drawer} id="pace-mobile-navigation" data-pace-dialog="" data-drawer-closing={drawerClosingState ? "" : undefined} aria-label="Workspace navigation" aria-modal="true" onKeyDown={trapDrawerTab} onClick={(event) => { if (event.target === drawer.current) closeDrawer(); }} onClose={() => { if (drawerCloseTimer.current) window.clearTimeout(drawerCloseTimer.current); drawerCloseTimer.current = null; drawerClosing.current = false; setDrawerClosingState(false); document.body.style.overflow = previousOverflow.current; setDrawerOpen(false); trigger.current?.focus(); }} className="fixed inset-y-0 left-0 m-0 h-dvh max-h-dvh w-[min(19rem,calc(100%-2rem))] max-w-none overflow-y-auto border-r border-line bg-paper bg-pace-pearl p-0 text-ink shadow-lift [--pace-dialog-from:-14px_0] backdrop:bg-ink/40 lg:hidden">

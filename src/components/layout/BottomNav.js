@@ -10,7 +10,7 @@ export default function BottomNav() {
   return (
     <nav
       aria-label="Main navigation"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-line/80 bg-paper/90 px-1 pb-[env(safe-area-inset-bottom)] pt-1.5 shadow-[0_-8px_24px_#32234308] backdrop-blur-xl lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-line/80 bg-paper/90 px-1 pb-[max(env(safe-area-inset-bottom),0.35rem)] pt-1.5 shadow-[0_-8px_24px_#32234308] backdrop-blur-xl lg:hidden"
     >
       <ul className="mx-auto flex max-w-xl items-stretch justify-around">
         {navigationItems.map(({ label, href, icon: Icon }) => {

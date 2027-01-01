@@ -104,9 +104,10 @@ function EarningsChart({ today, total, chart, shiftCount, animations, counterKey
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-sm font-extrabold text-purple-deep">
             <TrendingUp aria-hidden="true" size={17} />
-            Monthly Earnings
+            Current-month earnings
           </h2>
-          <p className="mt-2 break-words font-display text-[clamp(2.65rem,5.2vw,4rem)] leading-none font-medium tracking-[-0.055em] tabular-nums">
+          <p className="mt-1 text-xs text-muted">Recorded shifts dated this month</p>
+          <p className="mt-1.5 break-words font-display text-[clamp(2.65rem,5.2vw,4rem)] leading-none font-medium tracking-[-0.055em] tabular-nums">
             <AnimatedMoney key={counterKey} value={total} animations={animations} />
           </p>
         </div>
@@ -185,12 +186,12 @@ function PayoutCard({ amount, date, hasPayday, animations, counterKey }) {
     <section className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-panel border border-[#5f5085] bg-[#382b50] bg-pace-velvet p-5 text-white shadow-panel sm:p-6">
       <OrbitArt className="absolute -right-9 -bottom-12 -z-10 w-[min(104%,20rem)] text-[#c7b9ec]/42 motion-safe:animate-pace-orbit lg:-right-12 lg:w-[min(120%,22rem)]" />
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-extrabold">Unpaid shifts total</h2>
+        <div><h2 className="text-sm font-extrabold">Unpaid earnings</h2><p className="mt-0.5 text-xs text-[#eee7f8]/75">All unpaid shifts in your work log</p></div>
         <span className="grid size-9 place-items-center rounded-full border border-white/30 bg-white/10">
           <CalendarDays aria-hidden="true" size={17} />
         </span>
       </div>
-      <p className="mt-3 mb-7 break-words font-display text-[clamp(2.5rem,4.6vw,3.65rem)] leading-none font-medium tracking-[-0.045em] tabular-nums">
+      <p className="mt-2 mb-5 break-words font-display text-[clamp(2.5rem,4.6vw,3.65rem)] leading-none font-medium tracking-[-0.045em] tabular-nums">
         <AnimatedMoney key={counterKey} value={amount} animations={animations} />
       </p>
       <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-white/25 pt-3.5 text-sm">
@@ -206,17 +207,17 @@ function PayoutCard({ amount, date, hasPayday, animations, counterKey }) {
 function OverviewMetrics({ data, animations, counterKey }) {
   const metrics = [
     {
-      label: "Pending Salary",
+      label: "Unpaid earnings",
       value: data.pendingSalary,
       isMoney: true,
       detail: data.pendingShiftCount
-        ? `From ${data.pendingShiftCount} work ${data.pendingShiftCount === 1 ? "shift" : "shifts"}`
+        ? `From ${data.pendingShiftCount} unpaid work ${data.pendingShiftCount === 1 ? "shift" : "shifts"}`
         : "No unpaid shifts",
       icon: Clock3,
       tone: "bg-tint text-purple",
     },
     {
-      label: "Received Salary",
+      label: "Received this month",
       value: data.receivedSalary,
       isMoney: true,
       detail: data.receivedPaymentCount
@@ -495,11 +496,11 @@ function DashboardContent() {
   }
 
   return (
-    <div className="pace-stagger space-y-5 sm:space-y-6">
+    <div className="pace-stagger space-y-4 sm:space-y-5">
       {storageStatus === "corrupt" && <p role="alert" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Stored Pace data is malformed or from a newer version. It was left untouched, and new changes cannot be saved until the data is readable by this version.</p>}
       {storageStatus === "unavailable" && <p role="status" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Browser storage is unavailable or blocked. Changes cannot be saved here.</p>}
       {dashboard.hasPaydayDisagreement && <p role="status" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">A payroll-period payday does not match the saved 14-day payday schedule. Neither date was changed; review Pay Periods and Settings.</p>}
-      {backupDue && <section className="flex flex-col gap-3 rounded-control border border-purple/15 bg-tint/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between" aria-label="Backup reminder"><div className="text-sm leading-5"><p className="font-bold text-purple-deep">{lastSuccessfulBackup ? "It’s been a while since your last backup." : "Keep a copy of your Pace data."}</p><p className="mt-0.5 text-muted">{lastSuccessfulBackup ? `Last successful backup: ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(lastSuccessfulBackup)}` : "No backup has been recorded yet."}</p>{backupMessage && <p role="status" className="mt-1 text-muted">{backupMessage}</p>}</div><button type="button" disabled={backupBusy || storageStatus === "loading" || storageStatus === "corrupt" || storageStatus === "unavailable"} onClick={async () => { setBackupBusy(true); const ok = await createUserBackup(); setBackupBusy(false); setBackupMessage(ok ? "Backup saved or shared successfully." : "Backup failed. Your backup date was not changed."); }} className="min-h-10 shrink-0 rounded-full bg-accent bg-(image:--pace-action) px-4 text-sm font-bold text-white disabled:opacity-50">{backupBusy ? "Saving…" : "Back Up Now"}</button></section>}
+      {backupDue && <section className="flex items-center gap-3 rounded-control border border-purple/10 bg-tint/45 px-3 py-2.5" aria-label="Backup reminder"><div className="min-w-0 flex-1 text-xs leading-4"><p className="font-bold text-purple-deep">{lastSuccessfulBackup ? "Backup reminder" : "Keep a copy of your Pace data."}</p><p className="mt-0.5 truncate text-muted">{lastSuccessfulBackup ? `Last saved ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(lastSuccessfulBackup)}` : "Your records stay safer with a local backup."}</p>{backupMessage && <p role="status" className="mt-1 text-muted">{backupMessage}</p>}</div><button type="button" disabled={backupBusy || storageStatus === "loading" || storageStatus === "corrupt" || storageStatus === "unavailable"} onClick={async () => { setBackupBusy(true); const ok = await createUserBackup(); setBackupBusy(false); setBackupMessage(ok ? "Backup saved or shared successfully." : "Backup failed. Your backup date was not changed."); }} className="min-h-9 shrink-0 rounded-full bg-accent bg-(image:--pace-action) px-3 text-xs font-bold text-white disabled:opacity-50">{backupBusy ? "Saving…" : "Back Up"}</button></section>}
       <PaceCompanion />
       <EarningsChart today={today} total={dashboard.monthlyEarnings} chart={dashboard.chart} shiftCount={dashboard.totalShiftCount} animations={preferences.animations} counterKey={counterKey} />
       <PayoutCard amount={dashboard.pendingSalary} date={payoutDate} hasPayday={Boolean(nextPayday)} animations={preferences.animations} counterKey={counterKey} />
