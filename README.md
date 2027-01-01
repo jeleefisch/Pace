@@ -10,12 +10,27 @@ Pace is a personal, local-first payroll and budgeting tracker. It keeps payroll 
 - Work Log with saved shift payroll, filters, paid/unpaid controls, and CSV export.
 - Pay periods, actual payment records, and payroll-rate history.
 - Pondo transaction ledger, savings goals, and financial insights.
+- Pace Companion with local-time greetings, contextual progress insights, and recent activity references.
+- Weekly Recap with Monday–Sunday summaries, earnings breakdowns, daily charts, and week-to-week comparisons.
+- Milestones and Achievements for recorded work, shift earnings, savings balances, and savings-goal progress.
+- Activity Timeline with persisted work, payroll, savings, installment, and achievement events, category filters, date grouping, and event details.
 - Backup export/import, automatic safety snapshots, and CSV exports.
 - Installable PWA support with an offline app shell in supported browsers.
 
 ## Technology
 
-Next.js 16 (App Router, static export), React 19, JavaScript, and Tailwind CSS 4. The application data is stored locally using browser storage; the service worker caches the static application shell and assets, not financial records.
+Next.js 16 (App Router, static export), React 19, JavaScript, and Tailwind CSS 4. The application data is stored locally using browser storage; the service worker caches the static application shell and assets, not financial records. Pace is also compatible with the Capacitor Android project in `android/`.
+
+## Local-first activity and progress data
+
+Pace does not require an external AI service or hosted account. Companion messages, Weekly Recap observations, Achievements, and Activity Timeline entries are generated from saved local records and existing payroll/savings calculation utilities.
+
+- Weekly Recap uses local Monday–Sunday boundaries and recorded shift earnings.
+- Achievement earnings milestones use cumulative recorded shift earnings, not payment receipt status.
+- Savings milestones use the existing savings ledger and active goal calculations.
+- Existing records are safely backfilled into Achievements and Activity Timeline where the stored data supports it. Backfilled activity is distinguished from future recorded activity; historical edits or deletes that were never stored cannot be reconstructed.
+- Timeline events preserve the original occurrence date separately from a creation/modification timestamp when available.
+- Achievement and activity data are included in JSON backups and migrate forward with the local storage schema.
 
 ## Run locally
 
