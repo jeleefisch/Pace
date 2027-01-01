@@ -1,6 +1,7 @@
 import { deriveDashboardData, formatDateKey, getNextPayday, parseLocalDate } from "./dashboard-data.js";
 import { getSavingsGoalBalance } from "./savings-ledger.mjs";
 import { SHIFT_HOURS } from "../config/pay-rates.js";
+import { getWeeklyProgressMessage, getWeekRange, summarizeWeeklyRecap, shiftWeek } from "./weekly-recap.mjs";
 
 export const DEFAULT_COMPANION_PREFERENCES = Object.freeze({
   greetings: true,
@@ -129,6 +130,12 @@ export function createPaceInsights({ today = new Date(), shifts = [], payrollPer
   const previousMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1, 12);
   const previous = deriveDashboardData(shifts, previousMonth, payrollPeriods, nextPayday);
   const insights = [];
+  const weekly = summarizeWeeklyRecap(shifts, getWeekRange(today).start, today);
+  const previousWeekly = summarizeWeeklyRecap(shifts, shiftWeek(weekly.start, -1), today);
+  const weeklyMessage = getWeeklyProgressMessage(weekly, previousWeekly);
+  if (weeklyMessage) {
+    insights.push({ id: "weekly-recap", icon: "calendar", title: "This week at a glance", description: weeklyMessage });
+  }
 
   if (current.totalShiftCount > 0) {
     const hours = shifts
