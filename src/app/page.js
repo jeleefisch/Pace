@@ -40,6 +40,7 @@ import { createShiftCopyPreset, detectShiftDateConflicts } from "@/lib/work-log.
 import { getPayrollPeriodForShift, hasPayrollPayments } from "@/lib/payroll-periods.mjs";
 import ShiftDialog from "@/components/work-log/ShiftDialog";
 import PaydaySummary from "@/components/finance/PaydaySummary";
+import PaceCompanion from "@/components/finance/PaceCompanion";
 import { useConfirmDialog } from "@/components/ui/ConfirmDialogProvider";
 
 const axisDate = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric" });
@@ -499,6 +500,7 @@ function DashboardContent() {
       {storageStatus === "unavailable" && <p role="status" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">Browser storage is unavailable or blocked. Changes cannot be saved here.</p>}
       {dashboard.hasPaydayDisagreement && <p role="status" className="rounded-control border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">A payroll-period payday does not match the saved 14-day payday schedule. Neither date was changed; review Pay Periods and Settings.</p>}
       {backupDue && <section className="flex flex-col gap-3 rounded-control border border-purple/15 bg-tint/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between" aria-label="Backup reminder"><div className="text-sm leading-5"><p className="font-bold text-purple-deep">{lastSuccessfulBackup ? "It’s been a while since your last backup." : "Keep a copy of your Pace data."}</p><p className="mt-0.5 text-muted">{lastSuccessfulBackup ? `Last successful backup: ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(lastSuccessfulBackup)}` : "No backup has been recorded yet."}</p>{backupMessage && <p role="status" className="mt-1 text-muted">{backupMessage}</p>}</div><button type="button" disabled={backupBusy || storageStatus === "loading" || storageStatus === "corrupt" || storageStatus === "unavailable"} onClick={async () => { setBackupBusy(true); const ok = await createUserBackup(); setBackupBusy(false); setBackupMessage(ok ? "Backup saved or shared successfully." : "Backup failed. Your backup date was not changed."); }} className="min-h-10 shrink-0 rounded-full bg-accent bg-(image:--pace-action) px-4 text-sm font-bold text-white disabled:opacity-50">{backupBusy ? "Saving…" : "Back Up Now"}</button></section>}
+      <PaceCompanion />
       <EarningsChart today={today} total={dashboard.monthlyEarnings} chart={dashboard.chart} shiftCount={dashboard.totalShiftCount} animations={preferences.animations} counterKey={counterKey} />
       <PayoutCard amount={dashboard.pendingSalary} date={payoutDate} hasPayday={Boolean(nextPayday)} animations={preferences.animations} counterKey={counterKey} />
       <PaydaySummary today={today} weeklyEarnings={dashboard.weeklyEarnings} />
