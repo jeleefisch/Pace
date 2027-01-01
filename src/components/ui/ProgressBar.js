@@ -17,7 +17,7 @@ export default function ProgressBar({
       aria-valuemax={100}
       aria-valuemin={0}
       aria-valuenow={value}
-      className={`h-2.5 overflow-hidden rounded-full ${trackClassName || trackColor} ${className}`}
+      className={`h-2.5 overflow-hidden rounded-full ring-1 ring-inset ring-black/5 ${trackClassName || trackColor} ${className}`}
       role="progressbar"
     >
       <div
