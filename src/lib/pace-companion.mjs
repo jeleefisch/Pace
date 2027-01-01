@@ -2,6 +2,7 @@ import { deriveDashboardData, formatDateKey, getNextPayday, parseLocalDate } fro
 import { getSavingsGoalBalance } from "./savings-ledger.mjs";
 import { SHIFT_HOURS } from "../config/pay-rates.js";
 import { getWeeklyProgressMessage, getWeekRange, summarizeWeeklyRecap, shiftWeek } from "./weekly-recap.mjs";
+import { sortActivityEvents } from "./activity-timeline.mjs";
 
 export const DEFAULT_COMPANION_PREFERENCES = Object.freeze({
   greetings: true,
@@ -125,7 +126,7 @@ function getWeeklyActivity(shifts, today, weeks = 4) {
   });
 }
 
-export function createPaceInsights({ today = new Date(), shifts = [], payrollPeriods = [], nextPayday = "", savingsGoals = [] } = {}) {
+export function createPaceInsights({ today = new Date(), shifts = [], payrollPeriods = [], nextPayday = "", savingsGoals = [], activityEvents = [] } = {}) {
   const current = deriveDashboardData(shifts, today, payrollPeriods, nextPayday);
   const previousMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1, 12);
   const previous = deriveDashboardData(shifts, previousMonth, payrollPeriods, nextPayday);
@@ -135,6 +136,19 @@ export function createPaceInsights({ today = new Date(), shifts = [], payrollPer
   const weeklyMessage = getWeeklyProgressMessage(weekly, previousWeekly);
   if (weeklyMessage) {
     insights.push({ id: "weekly-recap", icon: "calendar", title: "This week at a glance", description: weeklyMessage });
+  }
+  const recentActivity = sortActivityEvents(activityEvents).find((event) => ["work", "savings", "achievements", "installments", "payroll"].includes(event.category));
+  if (recentActivity) {
+    const description = recentActivity.category === "work"
+      ? "You recorded a new work shift recently."
+      : recentActivity.category === "savings"
+        ? "You recently added to your savings progress."
+        : recentActivity.category === "achievements"
+          ? "You recently unlocked a new achievement."
+          : recentActivity.category === "installments"
+            ? "You recently recorded an installment payment."
+            : "You recently recorded a payroll activity.";
+    insights.push({ id: "recent-activity", icon: recentActivity.category === "achievements" ? "sparkles" : recentActivity.category === "savings" ? "savings" : "trend", title: recentActivity.title, description });
   }
 
   if (current.totalShiftCount > 0) {

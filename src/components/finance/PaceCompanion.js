@@ -6,6 +6,7 @@ import { usePreferences } from "@/lib/hooks/usePreferences";
 import { useShifts } from "@/lib/hooks/useShifts";
 import { useSavingsGoals } from "@/lib/hooks/useSavingsGoals";
 import { createPaceInsights, getPaceGreeting, normalizeCompanionPreferences } from "@/lib/pace-companion.mjs";
+import { useActivityEvents } from "@/lib/hooks/useActivityEvents";
 
 const iconMap = { calendar: CalendarDays, clock: Clock3, savings: PiggyBank, sparkles: Sparkles, trend: TrendingUp, work: BriefcaseBusiness };
 
@@ -18,6 +19,7 @@ export default function PaceCompanion() {
   const { shifts, payrollPeriods } = useShifts();
   const { savingsGoals } = useSavingsGoals();
   const { nextPayday, preferences } = usePreferences();
+  const { activityEvents } = useActivityEvents();
   const [today, setToday] = useState(null);
   const [insightIndex, setInsightIndex] = useState(0);
   const companion = normalizeCompanionPreferences(preferences.companion);
@@ -31,8 +33,8 @@ export default function PaceCompanion() {
   }, []);
 
   const insights = useMemo(() => today
-    ? createPaceInsights({ today, shifts, payrollPeriods, nextPayday, savingsGoals })
-    : [], [today, shifts, payrollPeriods, nextPayday, savingsGoals]);
+    ? createPaceInsights({ today, shifts, payrollPeriods, nextPayday, savingsGoals, activityEvents })
+    : [], [today, shifts, payrollPeriods, nextPayday, savingsGoals, activityEvents]);
   useEffect(() => {
     // Keep the selected insight valid after records change.
     // eslint-disable-next-line react-hooks/set-state-in-effect

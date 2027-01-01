@@ -24,6 +24,7 @@ import {
 } from "./iphone-financing.mjs";
 import { previewShiftRecalculation } from "./shift-recalculation.mjs";
 import { validateAchievementRecords } from "./achievement-engine.mjs";
+import { validateActivityEvents } from "./activity-timeline.mjs";
 
 const MAX_STORED_AMOUNT = 100_000_000;
 
@@ -39,6 +40,7 @@ export const initialPaceState = {
   thirteenthMonthPriorPayYear: null,
   thirteenthMonthPriorPayByYear: {},
   achievements: [],
+  activityEvents: [],
   preferences: { soundEffects: true, celebrations: true, animations: true, theme: "light" },
   storageStatus: "loading",
   storageReason: "",
@@ -130,6 +132,7 @@ function canReplaceData(data) {
       : Number.isInteger(data.thirteenthMonthPriorPayYear) &&
         data.thirteenthMonthPriorPayByYear[String(data.thirteenthMonthPriorPayYear)] === data.thirteenthMonthPriorPay) &&
     validateAchievementRecords(data.achievements ?? []) &&
+    validateActivityEvents(data.activityEvents ?? []) &&
     data.preferences &&
     typeof data.preferences.soundEffects === "boolean" &&
     typeof data.preferences.celebrations === "boolean" &&
@@ -655,6 +658,10 @@ export function paceReducer(state, action) {
     case "achievements/sync":
       return validateAchievementRecords(action.achievements)
         ? { ...state, achievements: action.achievements }
+        : state;
+    case "activity/sync":
+      return validateActivityEvents(action.activityEvents)
+        ? { ...state, activityEvents: action.activityEvents }
         : state;
     case "celebration/set":
       return { ...state, celebrationEvent: action.event };

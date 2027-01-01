@@ -74,9 +74,10 @@ test("edited or deleted records do not create duplicate history or new celebrati
   assert.equal(afterRestore.newlyUnlocked.length, 0);
 });
 
-test("version 7 backups migrate with an empty achievement history and persist after JSON round-trip", () => {
+test("version 7 backups migrate with empty achievement and activity history", () => {
   const parsed = parsePaceBackup({ ...DEFAULT_PACE_DATA, version: 7, achievements: undefined });
   assert.equal(parsed.ok, true);
-  assert.equal(parsed.data.version, 8);
+  assert.equal(parsed.data.version, 9);
   assert.deepEqual(JSON.parse(JSON.stringify(parsed.data)).achievements, []);
+  assert.deepEqual(parsed.data.activityEvents, []);
 });

@@ -12,6 +12,7 @@ import { downloadText } from "@/lib/download-text";
 import { PAY_RATE_HISTORY_START_DATE } from "@/config/pay-rates";
 import { previewShiftRecalculation } from "@/lib/shift-recalculation.mjs";
 import { syncAchievements } from "@/lib/achievement-engine.mjs";
+import { backfillActivityEvents, createActivityEvents } from "@/lib/activity-timeline.mjs";
 
 const PaceDataContext = createContext(null);
 const unavailableStatuses = ["corrupt", "unavailable", "loading"];
@@ -29,6 +30,7 @@ function getPersistentData(state) {
     thirteenthMonthPriorPayYear: state.thirteenthMonthPriorPayYear,
     thirteenthMonthPriorPayByYear: state.thirteenthMonthPriorPayByYear,
     achievements: state.achievements,
+    activityEvents: state.activityEvents,
     preferences: state.preferences,
   };
 }
@@ -51,9 +53,12 @@ export function PaceDataProvider({ children }) {
         ? { ...saved, shifts: saved.shifts.filter((shift) => !shift.id.startsWith("sample-")) }
         : saved;
       const synced = syncAchievements(data, Date.now(), "backfill");
-      const loadedData = { ...data, achievements: synced.achievements };
+      const activityEvents = Array.isArray(data.activityEvents) && data.activityEvents.length
+        ? data.activityEvents
+        : backfillActivityEvents(data);
+      const loadedData = { ...data, achievements: synced.achievements, activityEvents };
       dispatch({ type: "load/complete", data: loadedData, status: saved.status });
-      if (saved.status === "ready" && JSON.stringify(data.achievements ?? []) !== JSON.stringify(synced.achievements)) {
+      if (saved.status === "ready" && (JSON.stringify(data.achievements ?? []) !== JSON.stringify(synced.achievements) || JSON.stringify(data.activityEvents ?? []) !== JSON.stringify(activityEvents))) {
         await paceRepository.save(getPersistentData(loadedData));
       }
     });
@@ -67,6 +72,8 @@ export function PaceDataProvider({ children }) {
       if (nextState === state) return false;
       const synced = syncAchievements(nextState, Date.now(), "earned");
       const nextWithAchievements = { ...nextState, achievements: synced.achievements };
+      const activityEvents = createActivityEvents(state, nextWithAchievements, action, Date.now(), synced.newlyUnlocked);
+      const nextWithActivity = { ...nextWithAchievements, activityEvents };
 
       const destructiveActions = new Set([
         "shifts/delete",
@@ -82,7 +89,7 @@ export function PaceDataProvider({ children }) {
       ]);
       if (destructiveActions.has(action.type) && !createSafetySnapshot()) return false;
 
-      const result = await paceRepository.save(getPersistentData(nextWithAchievements));
+      const result = await paceRepository.save(getPersistentData(nextWithActivity));
       if (!result.ok) {
         dispatch({ type: "storage/status", status: "unavailable", reason: result.reason });
         return false;
@@ -90,6 +97,7 @@ export function PaceDataProvider({ children }) {
 
       dispatch(action);
       dispatch({ type: "achievements/sync", achievements: synced.achievements });
+      dispatch({ type: "activity/sync", activityEvents });
       if (synced.newlyUnlocked.length && state.preferences.celebrations &&
         !(typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)) {
         const [{ definition }] = synced.newlyUnlocked;
@@ -146,7 +154,11 @@ export function PaceDataProvider({ children }) {
       async importPaceData(data) {
         const parsed = parsePaceBackup(data);
         if (!parsed.ok) return false;
-      const importedData = { ...parsed.data, achievements: syncAchievements(parsed.data, Date.now(), "backfill").achievements };
+      const importedData = {
+        ...parsed.data,
+        achievements: syncAchievements(parsed.data, Date.now(), "backfill").achievements,
+        activityEvents: parsed.data.activityEvents?.length ? parsed.data.activityEvents : backfillActivityEvents(parsed.data),
+      };
       const action = { type: "import/replace", data: importedData };
         if (paceReducer(state, action) === state) return false;
         if (!createSafetySnapshot()) return false;
@@ -239,6 +251,7 @@ export function PaceDataProvider({ children }) {
       pondoTransactions: state.pondoTransactions,
       pondoBalance: fromCentavos(getPondoBalanceCentavos(state.pondoTransactions)),
       achievements: state.achievements,
+      activityEvents: state.activityEvents,
       async upsertPondoTransaction(item) {
         return persist({ type: "pondo/upsert", item });
       },

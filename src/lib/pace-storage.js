@@ -14,6 +14,7 @@ import {
 } from "../config/pay-rates.js";
 import { validateIPhoneFinancingPlan } from "./iphone-financing.mjs";
 import { validateAchievementRecords } from "./achievement-engine.mjs";
+import { validateActivityEvents } from "./activity-timeline.mjs";
 import { isValidPayRateHistory } from "./pay-rate-history.mjs";
 import { fromCentavos, toCentavos, validatePayrollPeriods } from "./payroll-periods.mjs";
 import { validatePondoTransactions, validateSavingsGoals } from "./savings-ledger.mjs";
@@ -21,7 +22,7 @@ import { validatePondoTransactions, validateSavingsGoals } from "./savings-ledge
 export const PACE_STORAGE_KEY = "pace-local-data-v1";
 export const PACE_SAFETY_BACKUP_KEY = "pace-safety-backup-v1";
 export const PACE_LAST_BACKUP_KEY = "pace-last-backup-v1";
-export const CURRENT_VERSION = 8;
+export const CURRENT_VERSION = 9;
 export const PACE_STORAGE_VERSION = CURRENT_VERSION;
 
 export const DEFAULT_PACE_DATA = {
@@ -37,6 +38,7 @@ export const DEFAULT_PACE_DATA = {
   thirteenthMonthPriorPayYear: null,
   thirteenthMonthPriorPayByYear: {},
   achievements: [],
+  activityEvents: [],
   preferences: { soundEffects: true, celebrations: true, animations: true, theme: "light" },
 };
 
@@ -180,6 +182,11 @@ const MIGRATIONS = Object.freeze({
     version: 8,
     achievements: Array.isArray(data.achievements) ? data.achievements : [],
   }),
+  8: (data) => ({
+    ...data,
+    version: 9,
+    activityEvents: Array.isArray(data.activityEvents) ? data.activityEvents : [],
+  }),
 });
 
 function isPlainObject(value) {
@@ -251,6 +258,7 @@ export function validatePaceData(data) {
       data.thirteenthMonthPriorPayByYear[String(data.thirteenthMonthPriorPayYear)] !== data.thirteenthMonthPriorPay) ||
     (data.thirteenthMonthPriorPayYear === null && Object.keys(data.thirteenthMonthPriorPayByYear).length > 0) ||
     !validateAchievementRecords(data.achievements) ||
+    !validateActivityEvents(data.activityEvents) ||
     !isPlainObject(data.preferences) ||
     typeof data.preferences.soundEffects !== "boolean" ||
     typeof data.preferences.celebrations !== "boolean" ||
